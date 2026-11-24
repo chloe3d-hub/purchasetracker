@@ -21,7 +21,7 @@ function mostrarGuardado(p, info) {
 
 function onGuardar(ev) {
   ev.preventDefault();
-  var items = leerItems(), d = leerFormularioCompleto(items), errs = validar(d, items);
+  var items = leerLineas('c-'), d = leerFormularioCompleto(items), errs = validar(d, items);
   mostrarErrores(errs);
   if (errs.length) return;
   var btn = $('#btn-guardar');
@@ -111,6 +111,19 @@ function textoImpresion(p) {
   if (typeof p.gramos === 'number') t.push(numTxt(p.gramos) + ' g');
   return t.join(' · ');
 }
+/* Con varios productos se ve cuánto vale y cuánto cuesta imprimir cada uno */
+function filaProductos(p) {
+  var ls = p.lineas || [];
+  if (ls.length < 2) return '';
+  var items = ls.map(function (l) {
+    var pre = l.x ? '' : (l.pu > 0 ? dinero(l.pu * (l.q || 1)) : 'sin precio');
+    var costo = typeof l.k === 'number' && l.k > 0 ? 'costo ' + dinero(l.k) : '';
+    var imp = [l.imp, l.h > 0 ? numTxt(l.h) + ' h' : '', l.g > 0 ? numTxt(l.g) + ' g' : ''].filter(Boolean).join(' · ');
+    var der = [pre, costo].filter(Boolean).join(' · ');
+    return '<span class="lin"><span class="lin-n">' + esc(l.n) + (l.q > 1 && !l.x ? ' × ' + l.q : '') + (imp ? '<small>' + esc(imp) + '</small>' : '') + '</span><span class="lin-v">' + esc(der) + '</span></span>';
+  }).join('');
+  return '<div class="fila"><b>Productos</b><span class="lin-lista">' + items + '</span></div>';
+}
 function tarjeta(p) {
   var cu = cuandoEntrega(p);
   var pago = (p.debe || 0) > 0
@@ -125,7 +138,7 @@ function tarjeta(p) {
     var g = (p.total || 0) - p.costoTotal;
     ganancia = '<div class="fila"><b>Ganancia</b><span>' + (g >= 0 ? dinero(g) + ' (' + Math.round(g * 100 / (p.total || 1)) + '%)' : 'Pérdida de ' + dinero(-g)) + ' · costo ' + dinero(p.costoTotal) + '</span></div>';
   }
-  var filas =
+  var filas = filaProductos(p) +
     '<div class="fila"><b>Entrega</b><span>' + (p.entregaFecha ? esc(fechaCorta(p.entregaFecha)) + ' · ' : '') + '<span class="badge ' + cu.clase + '">' + esc(cu.txt) + '</span></span></div>' +
     '<div class="fila"><b>Cómo</b><span>' + entrega + '</span></div>' +
     '<div class="fila"><b>Pago</b><span>' + dinero(p.pago) + ' de ' + dinero(p.total) + ' ' + pago + (p.metodoPago ? ' · ' + esc(p.metodoPago) : '') + '</span></div>' +
@@ -206,23 +219,30 @@ function onPago(ev) {
 }
 
 /* Editar pedido (completo en la versión 3; en la versión anterior solo fechas, estado y entrega) */
-var CAMPOS_SOLO_V3 = ['ed-cliente', 'ed-contacto', 'ed-canal', 'ed-producto', 'ed-cantidad', 'ed-detalles', 'ed-total'];
+var CAMPOS_SOLO_V3 = ['ed-cliente', 'ed-contacto', 'ed-canal', 'ed-total'];
+function snapshotLineas(p) { return JSON.stringify(leerLineas(p).map(lineaParaApi)); }
 function abrirEditar(id) {
   var p = buscarPedido(id); if (!p) return;
   var f = $('#form-editar'); f.dataset.id = id;
+  var v3 = esV3();
   $('#ed-sub').textContent = p.id + ' · registrado ' + (p.registrado ? textoDeIso(p.registrado.slice(0, 10)) : '');
   $('#ed-cliente').value = p.cliente || ''; $('#ed-contacto').value = p.contacto || ''; $('#ed-canal').value = p.canal || '';
   ponerFecha('ed-fecha', p.fecha);
-  $('#ed-producto').value = p.producto || ''; $('#ed-cantidad').value = p.cantidad || 1; $('#ed-detalles').value = p.detalles || '';
-  ponerDinero($('#ed-total'), p.total);
+  /* Productos: el total se queda como está (marcado como escrito a mano) hasta confirmar que coincide con la suma */
+  var tot = $('#ed-total'); ponerDinero(tot, p.total); tot.dataset.tocado = '1';
+  ponerLineas('ed-c-', lineasDePedido(p));
+  var suma = sumaDeLineas(leerLineas('ed-c-'));
+  if (suma > 0 && suma === p.total) delete tot.dataset.tocado;
+  f.dataset.lineas = snapshotLineas('ed-c-');
+  $('#ed-prod-ro-txt').textContent = textoProducto(p) + (p.detalles ? ' · ' + p.detalles : '');
+  $('#ed-prods').hidden = !v3; $('#ed-prod-ro').hidden = v3;
   $('#ed-pago-nota').textContent = 'Ya pagó ' + dinero(p.pago) + (p.debe > 0 ? ' y debe ' + dinero(p.debe) : ' (pagado completo)') + '. Para sumar un pago usa el botón Registrar pago.';
   $('#ed-estado').innerHTML = ESTADOS.map(function (e) { return '<option' + (e === p.estado ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join('');
   ponerFecha('ed-entregaFecha', p.entregaFecha);
   $$('input[name="ed-tipo"]').forEach(function (r) { r.checked = r.value === p.entregaTipo; });
   $('#ed-via').value = p.entregaVia || ''; $('#ed-direccion').value = p.direccion || ''; $('#ed-notas').value = p.notas || '';
   ponerCostos('ed-c-', p);
-  pintarResumenCostos('ed-c-', p.total);
-  var v3 = esV3();
+  actualizarOrden('ed-c-');
   CAMPOS_SOLO_V3.forEach(function (x) { $('#' + x).disabled = !v3; });
   $('#bloque-costos-editar').hidden = !v3;
   $('#ed-v2-nota').hidden = v3;
@@ -237,7 +257,7 @@ function distinto(a, b) {
 }
 function onEditar(ev) {
   ev.preventDefault();
-  var id = $('#form-editar').dataset.id, p = buscarPedido(id); if (!p) return;
+  var f = $('#form-editar'), id = f.dataset.id, p = buscarPedido(id); if (!p) return;
   var msgFecha = 'Escribe la fecha como día/mes/año, por ejemplo 21/10/2026.';
   var t = function (x) { return $('#ed-' + x).value.trim(); };
   var errs = [];
@@ -246,26 +266,34 @@ function onEditar(ev) {
   if (et && !ne) errs.push('Fecha de entrega: ' + msgFecha);
   var antesE = String(p.entregaFecha || '').slice(0, 10);
   if (!et && antesE) errs.push('La fecha de entrega no se puede dejar vacía. Escríbela o déjala como estaba.');
-  var v3 = esV3();
-  var total = soloNumero($('#ed-total').value), cant = parseInt($('#ed-cantidad').value, 10);
+  var v3 = esV3(), ls = v3 ? leerLineas('ed-c-') : [], erroresLineas = [];
+  var total = soloNumero($('#ed-total').value), comp = null;
   if (v3) {
     if (!t('cliente')) errs.push('El nombre del cliente no puede quedar vacío.');
-    if (!t('producto')) errs.push('El producto no puede quedar vacío.');
-    if (!(cant >= 1)) errs.push('La cantidad debe ser al menos 1.');
+    erroresLineas = validarLineas(ls);
+    erroresLineas.forEach(function (x) { errs.push(x.msg); });
     if (!total) errs.push('El valor total debe ser mayor que cero.');
     else if (total < (p.pago || 0)) errs.push('El total no puede ser menor a lo que ya pagó (' + dinero(p.pago) + ').');
-    if (!decimalOk($('#ed-c-horas').value)) errs.push('Horas de impresión: escribe solo el número, por ejemplo 3,5.');
-    if (!decimalOk($('#ed-c-gramos').value)) errs.push('Gramos de filamento: escribe solo el número, por ejemplo 120.');
+    comp = componerProductos(ls);
+    if (comp.producto.length > (esV6() ? 300 : 160) || comp.detalles.length > 600) errs.push('Son demasiados productos o detalles para un solo pedido. Divídelo en dos.');
   }
-  var tipo = (document.querySelector('input[name="ed-tipo"]:checked') || {}).value || p.entregaTipo;
-  var nuevo = { fecha: nf, entregaFecha: ne, estado: $('#ed-estado').value, entregaTipo: tipo, entregaVia: t('via'), direccion: t('direccion'), notas: t('notas') };
-  if (v3) {
-    Object.assign(nuevo, { cliente: t('cliente'), contacto: t('contacto'), canal: t('canal'), producto: t('producto'), cantidad: cant, detalles: t('detalles'), total: total });
-    var c = leerCostos('ed-c-');
-    Object.keys(c).forEach(function (k) { nuevo[k] = c[k]; });
-  }
+  mostrarErrores(erroresLineas);
   $('#ed-err').textContent = errs.join('\n');
   if (errs.length) return;
+  var tipo = (document.querySelector('input[name="ed-tipo"]:checked') || {}).value || p.entregaTipo;
+  var nuevo = { fecha: nf, entregaFecha: ne, estado: $('#ed-estado').value, entregaTipo: tipo, entregaVia: t('via'), direccion: t('direccion'), notas: t('notas') };
+  var lineasNuevas = null;
+  if (v3) {
+    Object.assign(nuevo, { cliente: t('cliente'), contacto: t('contacto'), canal: t('canal'), total: total });
+    var c = leerCostos('ed-c-');
+    Object.keys(c).forEach(function (k) { nuevo[k] = c[k]; });
+    /* Si no tocaste los productos no se cambia nada de lo que sale de ellos: nombre, detalles, horas, gramos ni el detalle por producto */
+    if (JSON.stringify(ls.map(lineaParaApi)) !== f.dataset.lineas) {
+      var co = costosDePedido('ed-c-', ls);
+      Object.assign(nuevo, { producto: comp.producto, cantidad: comp.cantidad, detalles: comp.detalles, impresora: co.impresora, horas: co.horas, gramos: co.gramos, otros: co.otros });
+      if (co.lineas) lineasNuevas = co.lineas;
+    }
+  }
   var cambios = {};
   ['fecha', 'cliente', 'contacto', 'canal', 'producto', 'cantidad', 'detalles', 'total', 'estado', 'entregaFecha', 'entregaTipo', 'entregaVia', 'direccion', 'notas',
     'impresora', 'horas', 'gramos', 'empaque', 'envioNegocio', 'otros'].forEach(function (k) {
@@ -274,6 +302,7 @@ function onEditar(ev) {
     if (k === 'fecha' || k === 'entregaFecha') antes = String(antes).slice(0, 10);
     if (distinto(nuevo[k], antes)) cambios[k] = nuevo[k];
   });
+  if (lineasNuevas) cambios.lineas = lineasNuevas;
   if (!Object.keys(cambios).length) { cerrar($('#dlg-editar')); toast('No cambiaste nada.'); return; }
   var btn = $('#ed-ok'); btn.disabled = true;
   api('actualizar', { id: id, cambios: cambios }).then(function (r) {

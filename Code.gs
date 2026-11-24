@@ -1,5 +1,9 @@
 /*
-  Yi Shu Studio - Manager de la tienda (Google Apps Script) - versión 5
+  Yi Shu Studio - Manager de la tienda (Google Apps Script) - versión 6
+
+  Novedades de la versión 6: cada producto de un pedido guarda su propio precio y su propio costo de impresión (horas, gramos,
+  impresora y componentes). Se agrega una columna oculta al final de la pestaña "Pedidos" ("Detalle por producto") que se crea sola.
+  Tus pedidos anteriores no se tocan: siguen funcionando igual.
 
   Novedades de la versión 5: calculadora de precio (el margen, la merma, la comisión y el valor de tu hora se guardan en la pestaña
   "Config") y los minutos de trabajo manual de cada ficha (columna nueva al final de la pestaña "Fichas", se agrega sola).
@@ -31,7 +35,7 @@
   "(GMT-05:00) Bogotá" para que las entregas del calendario caigan en el día correcto.
 */
 
-const VERSION = 5;
+const VERSION = 6;
 const CLAVE = 'CAMBIA-ESTA-CLAVE';
 const NOMBRE_HOJA = 'Pedidos';
 const NOMBRE_GASTOS = 'Gastos';
@@ -45,6 +49,7 @@ const PREFIJO_GASTO = 'G-';
 const PREFIJO_FICHA = 'F-';
 const RESPALDOS_A_CONSERVAR = 8;
 const MAX_FICHAS = 400;
+const MAX_LINEAS = 40;
 
 // ID de tu hoja de Google (la parte larga de su dirección, entre /d/ y /edit).
 // Pégalo entre las comillas. Déjalo vacío solo si el script lo creaste desde Extensiones > Apps Script dentro de la hoja.
@@ -81,7 +86,9 @@ const CAMPOS = [
   { k: 'otros',        h: 'Otros costos ($)' },
   { k: 'costoTotal',   h: 'Costo total ($)' },
   { k: 'ganancia',     h: 'Ganancia ($)' },
-  { k: 'eventoId',     h: 'Calendario (uso interno)' }
+  { k: 'eventoId',     h: 'Calendario (uso interno)' },
+  // Desde la versión 6: el detalle de cada producto del pedido (precio y costos de cada uno), en formato interno.
+  { k: 'lineas',       h: 'Detalle por producto (uso interno)' }
 ];
 
 const COL = {};
@@ -342,7 +349,18 @@ function hoja_() {
   } else if (primeraNueva !== CAMPOS[COL.impresora - 1].h || ultimaNueva !== CAMPOS[COL.eventoId - 1].h) {
     throw new Error('Las columnas nuevas de la pestaña "' + NOMBRE_HOJA + '" no coinciden con las que espera el script.');
   }
+  // Hojas de la versión 3, 4 o 5 todavía no tienen la columna del detalle por producto: se agrega al final, sin tocar nada.
+  asegurarColumnas_(sh, CAMPOS.length);
+  if (String(sh.getRange(1, COL.lineas).getValue()) !== CAMPOS[COL.lineas - 1].h) migrarV6_(sh);
   return sh;
+}
+
+function migrarV6_(sh) {
+  asegurarColumnas_(sh, CAMPOS.length);
+  estiloEncabezado_(sh.getRange(1, COL.lineas).setValue(CAMPOS[COL.lineas - 1].h));
+  sh.setColumnWidth(COL.lineas, 200);
+  sh.hideColumns(COL.lineas);
+  SpreadsheetApp.flush();
 }
 
 function letra_(k) {
@@ -421,6 +439,7 @@ function prepararHoja_(sh) {
 
   sh.hideColumns(COL.ref);
   sh.hideColumns(COL.eventoId);
+  sh.hideColumns(COL.lineas);
   if (!sh.getFilter()) {
     sh.getRange(1, 1, sh.getMaxRows(), n).createFilter();
   }
@@ -685,9 +704,90 @@ function normalizarCosto_(k, v) {
   return m;
 }
 
+// Costo de impresión de UN producto del pedido (filamento + impresora + componentes) con los precios de este momento.
+function costoLinea_(l, cfg) {
+  var precioHora = 0;
+  (cfg.impresoras || []).forEach(function (p) { if (p.nombre === l.imp) precioHora = numero_dec_(p.costoHora); });
+  return numero_dec_(l.g) * numero_dec_(cfg.costoGramo) + numero_dec_(l.h) * precioHora + numero_dec_(l.c);
+}
+
+// Valida y limpia el detalle por producto que manda la app. Devuelve [] si no hay detalle.
+function normalizarLineas_(arr) {
+  if (arr === null || arr === undefined || arr === '') return [];
+  if (!Array.isArray(arr)) throw new Error('El detalle por producto no es válido.');
+  if (arr.length > MAX_LINEAS) throw new Error('Un pedido no puede tener más de ' + MAX_LINEAS + ' productos. Divídelo en dos.');
+  return arr.map(function (l, i) {
+    var donde = 'producto ' + (i + 1);
+    if (!l || typeof l !== 'object') throw new Error('El detalle del ' + donde + ' no es válido.');
+    var o = {};
+    var n = texto_(l.n, 160);
+    if (!n) throw new Error('El ' + donde + ' no tiene nombre.');
+    o.n = n;
+    var cat = texto_(l.cat, 60); if (cat) o.cat = cat;
+    var cid = texto_(l.cid, 20); if (cid) o.cid = cid;
+    var fid = texto_(l.fid, 30); if (fid) o.fid = fid;
+    var op = texto_(l.op, 60); if (op) o.op = op;
+    var imp = texto_(l.imp, 60); if (imp) o.imp = imp;
+    var det = texto_(l.det, 300); if (det) o.det = det;
+    if (l.x) o.x = 1;
+    var q = Math.round(numero_(l.q));
+    o.q = q >= 1 ? Math.min(q, 999) : 1;
+    var pu = Math.round(numero_(l.pu));
+    if (pu < 0 || pu > 100000000) throw new Error('El precio del ' + donde + ' debe estar entre $0 y $100.000.000.');
+    if (pu > 0) o.pu = pu;
+    var h = (l.h === '' || l.h === null || l.h === undefined) ? 0 : decimal_(l.h, 2);
+    if (h < 0 || h > 1000) throw new Error('Las horas del ' + donde + ' deben estar entre 0 y 1000.');
+    if (h > 0) o.h = h;
+    var g = (l.g === '' || l.g === null || l.g === undefined) ? 0 : decimal_(l.g, 1);
+    if (g < 0 || g > 100000) throw new Error('Los gramos del ' + donde + ' deben estar entre 0 y 100.000.');
+    if (g > 0) o.g = g;
+    var c = Math.round(numero_(l.c));
+    if (c < 0 || c > 100000000) throw new Error('Los componentes del ' + donde + ' deben costar entre $0 y $100.000.000.');
+    if (c > 0) o.c = c;
+    return o;
+  });
+}
+
+// Guarda en cada producto cuánto costó imprimirlo (k) con los precios de hoy.
+function costearLineas_(lineas, cfg) {
+  return lineas.map(function (l) {
+    var o = {};
+    Object.keys(l).forEach(function (k) { if (k !== 'k') o[k] = l[k]; });
+    var k = Math.round(costoLinea_(o, cfg));
+    if (k > 0) o.k = k;
+    return o;
+  });
+}
+
+// Con detalle por producto, las columnas de impresora, horas y gramos son el resumen de todos los productos.
+function resumenImpresion_(lineas) {
+  var h = 0, g = 0, porImp = {};
+  lineas.forEach(function (l) {
+    h += numero_dec_(l.h); g += numero_dec_(l.g);
+    if (l.imp) porImp[l.imp] = (porImp[l.imp] || 0) + numero_dec_(l.h) + 0.0001;
+  });
+  var nombres = Object.keys(porImp).sort(function (a, b) { return porImp[b] - porImp[a]; });
+  return { impresora: nombres.length ? nombres[0] : '', horas: h > 0 ? decimal_(h, 2) : '', gramos: g > 0 ? decimal_(g, 1) : '' };
+}
+
+function leerLineasTexto_(v) {
+  var t = String(v === null || v === undefined ? '' : v).trim();
+  if (!t) return [];
+  try {
+    var a = JSON.parse(t);
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+
 // Costo del pedido con los precios de este momento. Se guarda como número (no se recalcula solo
 // si después cambian los precios), así los pedidos viejos conservan lo que de verdad costaron.
-function calcularCosto_(c, cfg) {
+// Con detalle por producto (lineas) se suma el costo de cada producto; sin él, se usa el resumen del pedido como siempre.
+function calcularCosto_(c, cfg, lineas) {
+  if (lineas && lineas.length) {
+    var suma = numero_dec_(c.empaque) + numero_dec_(c.envioNegocio) + numero_dec_(c.otros);
+    lineas.forEach(function (l) { suma += costoLinea_(l, cfg); });
+    return suma > 0 ? Math.round(suma) : '';
+  }
   var tiene = ['horas', 'gramos', 'empaque', 'envioNegocio', 'otros'].some(function (k) { return numero_dec_(c[k]) > 0; });
   if (!tiene) return '';
   var precioHora = 0;
@@ -700,7 +800,7 @@ function calcularCosto_(c, cfg) {
 function crearPedido_(sh, p) {
   var tz = zona_(sh);
   var cliente = texto_(p.cliente, 120);
-  var producto = texto_(p.producto, 160);
+  var producto = texto_(p.producto, 300);
   if (!cliente) throw new Error('Falta el nombre del cliente.');
   if (!producto) throw new Error('Falta el producto.');
   var total = numero_(p.total);
@@ -711,6 +811,7 @@ function crearPedido_(sh, p) {
   if (pago > total) throw new Error('Lo que pagó no puede ser mayor al valor total.');
   var costos = {};
   CAMPOS_COSTO.forEach(function (k) { costos[k] = normalizarCosto_(k, p[k]); });
+  var lineas = normalizarLineas_(p.lineas);
 
   var ultima = sh.getLastRow();
 
@@ -729,6 +830,11 @@ function crearPedido_(sh, p) {
   }
 
   var cfg = leerConfig_();
+  if (lineas.length) {
+    lineas = costearLineas_(lineas, cfg);
+    var resumen = resumenImpresion_(lineas);
+    costos.impresora = resumen.impresora; costos.horas = resumen.horas; costos.gramos = resumen.gramos;
+  }
   var max = 0;
   if (ultima > 1) {
     sh.getRange(2, COL.id, ultima - 1, 1).getValues().forEach(function (r) {
@@ -766,8 +872,9 @@ function crearPedido_(sh, p) {
   poner('registrado', ahora_());
   poner('ref', ref);
   CAMPOS_COSTO.forEach(function (k) { poner(k, costos[k]); });
-  poner('costoTotal', calcularCosto_(costos, cfg));
+  poner('costoTotal', calcularCosto_(costos, cfg, lineas));
   poner('ganancia', formulaGanancia_(fila));
+  poner('lineas', lineas.length ? JSON.stringify(lineas) : '');
 
   sh.getRange(fila, 1, 1, CAMPOS.length).setValues([valores]);
   SpreadsheetApp.flush();
@@ -780,7 +887,7 @@ function crearPedido_(sh, p) {
 // Campos que se pueden cambiar después de crear el pedido. El pago no está aquí a propósito:
 // los pagos solo se suman con la acción "pagar", para que dos personas no se pisen.
 const EDITABLES = ['estado', 'fecha', 'cliente', 'contacto', 'canal', 'producto', 'cantidad', 'detalles', 'total',
-  'metodoPago', 'entregaFecha', 'entregaTipo', 'entregaVia', 'direccion', 'notas'].concat(CAMPOS_COSTO);
+  'metodoPago', 'entregaFecha', 'entregaTipo', 'entregaVia', 'direccion', 'notas', 'lineas'].concat(CAMPOS_COSTO);
 const AFECTAN_EVENTO = ['estado', 'cliente', 'contacto', 'producto', 'cantidad', 'detalles', 'total', 'entregaFecha',
   'entregaTipo', 'entregaVia', 'direccion', 'notas'];
 
@@ -805,8 +912,10 @@ function actualizarPedido_(sh, req) {
       if (texto && !v) throw new Error('La fecha de entrega no es válida.');
     } else if (k === 'entregaTipo') {
       v = v === 'Envío' ? 'Envío' : 'Recogida';
+    } else if (k === 'lineas') {
+      v = normalizarLineas_(v);
     } else if (k === 'cliente' || k === 'producto') {
-      v = texto_(v, k === 'cliente' ? 120 : 160);
+      v = texto_(v, k === 'cliente' ? 120 : 300);
       if (!v) throw new Error(k === 'cliente' ? 'El cliente no puede quedar vacío.' : 'El producto no puede quedar vacío.');
     } else if (k === 'cantidad') {
       v = Math.round(numero_(v));
@@ -825,14 +934,26 @@ function actualizarPedido_(sh, req) {
   });
 
   var tocaCostos = Object.keys(listos).some(function (k) { return CAMPOS_COSTO.indexOf(k) >= 0; });
-  if (tocaCostos) {
+  var tocaLineas = Object.prototype.hasOwnProperty.call(listos, 'lineas');
+  if (tocaCostos || tocaLineas) {
+    var cfgCostos = leerConfig_();
+    var lineasFinales = tocaLineas ? listos.lineas : (actual.lineas || []);
+    if (lineasFinales.length) {
+      // Con detalle por producto, impresora, horas y gramos salen de los productos, no de lo que llegue suelto.
+      lineasFinales = costearLineas_(lineasFinales, cfgCostos);
+      listos.lineas = lineasFinales;
+      var resumen = resumenImpresion_(lineasFinales);
+      listos.impresora = resumen.impresora; listos.horas = resumen.horas; listos.gramos = resumen.gramos;
+    }
     var costos = {};
     CAMPOS_COSTO.forEach(function (k) { costos[k] = Object.prototype.hasOwnProperty.call(listos, k) ? listos[k] : actual[k]; });
-    listos.costoTotal = calcularCosto_(costos, leerConfig_());
+    listos.costoTotal = calcularCosto_(costos, cfgCostos, lineasFinales);
   }
 
   Object.keys(listos).forEach(function (k) {
-    sh.getRange(fila, COL[k]).setValue(listos[k]);
+    var valor = listos[k];
+    if (k === 'lineas') valor = valor.length ? JSON.stringify(valor) : '';
+    sh.getRange(fila, COL[k]).setValue(valor);
   });
   SpreadsheetApp.flush();
   var pedido = objetoDeFila_(sh, fila);
@@ -875,20 +996,27 @@ function recalcularCostos_(sh) {
   var cfg = leerConfig_();
   var rango = sh.getRange(2, COL.impresora, n, COL.costoTotal - COL.impresora + 1);
   var datos = rango.getValues();
+  var rangoLineas = sh.getRange(2, COL.lineas, n, 1);
+  var lineasCol = rangoLineas.getValues();
   var ids = sh.getRange(2, COL.id, n, 1).getValues();
-  var cambiados = 0;
+  var cambiados = 0, cambioLineas = false;
   datos.forEach(function (r, i) {
     if (ids[i][0] === '' || ids[i][0] === null) return;
     var c = {};
     CAMPOS_COSTO.forEach(function (k, j) { c[k] = r[j]; });
-    var nuevo = calcularCosto_(c, cfg);
+    var lineas = leerLineasTexto_(lineasCol[i][0]);
+    if (lineas.length) {
+      lineas = costearLineas_(lineas, cfg);
+      var nuevoTxt = JSON.stringify(lineas);
+      if (nuevoTxt !== String(lineasCol[i][0])) { lineasCol[i][0] = nuevoTxt; cambioLineas = true; }
+    }
+    var nuevo = calcularCosto_(c, cfg, lineas);
     var viejo = r[r.length - 1];
     if (nuevo !== '' && nuevo !== numero_dec_(viejo)) { r[r.length - 1] = nuevo; cambiados++; }
   });
-  if (cambiados) {
-    rango.setValues(datos);
-    SpreadsheetApp.flush();
-  }
+  if (cambiados) rango.setValues(datos);
+  if (cambioLineas) rangoLineas.setValues(lineasCol);
+  if (cambiados || cambioLineas) SpreadsheetApp.flush();
   return { ok: true, cambiados: cambiados };
 }
 
@@ -1576,6 +1704,11 @@ function filaAObjeto_(vals, tz, fila) {
   var o = { fila: fila };
   CAMPOS.forEach(function (c, i) {
     if (c.k === 'ref' || c.k === 'eventoId') return;
+    if (c.k === 'lineas') {
+      var ls = leerLineasTexto_(vals[i]);
+      if (ls.length) o.lineas = ls;
+      return;
+    }
     var v = vals[i];
     if (esFecha_(v)) {
       v = Utilities.formatDate(v, tz, c.k === 'registrado' ? "yyyy-MM-dd'T'HH:mm" : 'yyyy-MM-dd');

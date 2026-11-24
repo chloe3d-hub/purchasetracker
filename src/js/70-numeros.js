@@ -65,7 +65,16 @@ function agrupar(lista, clave, valor) {
 }
 function unidadesPorCategoria(pedidos) {
   var acc = {};
+  var sumar = function (nombre, cant) {
+    if (!nombre) return;
+    var k = nombre.toLowerCase();
+    if (!acc[k]) acc[k] = { nombre: nombre, valor: 0, n: 0 };
+    acc[k].valor += cant; acc[k].n++;
+  };
   pedidos.forEach(function (p) {
+    /* Con el detalle por producto se cuenta por la categoría que se eligió, no por el nombre del producto */
+    var con = (p.lineas || []).filter(function (l) { return !l.x; });
+    if (con.length) { con.forEach(function (l) { sumar(l.cat || String(l.n || '').replace(/\s*\(.*\)\s*$/, '').trim(), l.q || 1); }); return; }
     var partes = String(p.producto || '').split(' + ');
     partes.forEach(function (seg) {
       var m = /^(.*?)(?:\s+x(\d+))?$/.exec(seg.trim());

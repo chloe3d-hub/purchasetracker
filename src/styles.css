@@ -90,6 +90,23 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .items.multi .item{background:#0f0f10;border-radius:14px;padding:14px}
 .items.multi .item-head{display:flex}
 .opc{font-weight:500;opacity:.8}
+/* Productos del pedido: cada uno con su precio y su costo */
+.it-subtotal{min-height:48px;display:flex;align-items:center;font-weight:800;font-size:16px}
+.it-costos{background:var(--surface-2)}
+.items.multi .it-costos{background:var(--surface)}
+.it-costos > summary{font-size:14px}
+.it-costos .acciones{display:flex;flex-wrap:wrap;gap:8px}
+.it-extra-nota{background:var(--amber-bg);color:var(--amber);border-radius:12px;padding:10px 12px}
+.items .item[data-extra] .it-main{display:none}
+.lin-lista{display:grid;gap:8px;flex:1}
+.lin{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.lin-n{min-width:0}
+.lin-n small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.lin-v{flex:none;text-align:right;font-weight:700}
+.prod-lineas{display:grid;gap:8px;margin-top:10px}
+.lin-prod{display:flex;justify-content:space-between;gap:12px;background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:14px}
+.lin-prod span{color:var(--muted);text-align:right}
+
 summary .opc{margin-left:.4em}
 .item-titulo{font-family:'Big Shoulders Stencil Display',Impact,'Arial Narrow',sans-serif;font-weight:800;font-size:20px;letter-spacing:.05em;text-transform:uppercase}
 .btn.add{width:100%;background:var(--surface-2);color:var(--text)}

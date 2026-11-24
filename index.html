@@ -111,6 +111,23 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .items.multi .item{background:#0f0f10;border-radius:14px;padding:14px}
 .items.multi .item-head{display:flex}
 .opc{font-weight:500;opacity:.8}
+/* Productos del pedido: cada uno con su precio y su costo */
+.it-subtotal{min-height:48px;display:flex;align-items:center;font-weight:800;font-size:16px}
+.it-costos{background:var(--surface-2)}
+.items.multi .it-costos{background:var(--surface)}
+.it-costos > summary{font-size:14px}
+.it-costos .acciones{display:flex;flex-wrap:wrap;gap:8px}
+.it-extra-nota{background:var(--amber-bg);color:var(--amber);border-radius:12px;padding:10px 12px}
+.items .item[data-extra] .it-main{display:none}
+.lin-lista{display:grid;gap:8px;flex:1}
+.lin{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.lin-n{min-width:0}
+.lin-n small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.lin-v{flex:none;text-align:right;font-weight:700}
+.prod-lineas{display:grid;gap:8px;margin-top:10px}
+.lin-prod{display:flex;justify-content:space-between;gap:12px;background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:14px}
+.lin-prod span{color:var(--muted);text-align:right}
+
 summary .opc{margin-left:.4em}
 .item-titulo{font-family:'Big Shoulders Stencil Display',Impact,'Arial Narrow',sans-serif;font-weight:800;font-size:20px;letter-spacing:.05em;text-transform:uppercase}
 .btn.add{width:100%;background:var(--surface-2);color:var(--text)}
@@ -500,8 +517,9 @@ details .stack{padding-bottom:14px}
             <div class="field">
               <label for="total">Valor total <span class="req">*</span></label>
               <div class="money"><input id="total" name="total" type="text" inputmode="numeric" autocomplete="off"></div>
+              <p class="hint" id="total-hint"></p>
               <p class="err" data-for="total"></p>
-              <button class="btn small ghost" id="btn-precio-nuevo" type="button">Calcular precio</button>
+              <button class="btn small ghost" id="total-usar" type="button" hidden>Usar la suma de los productos</button>
             </div>
             <div class="field">
               <label for="pago">Lo que ya pagó</label>
@@ -573,7 +591,7 @@ details .stack{padding-bottom:14px}
       </div>
 
       <details class="card-det" id="bloque-costos-nuevo" hidden>
-        <summary>Costos de impresión <span class="opc">(opcional)</span></summary>
+        <summary>Costos del pedido <span class="opc">(empaque, envío y otros, opcional)</span></summary>
         <div id="costos-nuevo-cont"></div>
       </details>
 
@@ -724,7 +742,7 @@ details .stack{padding-bottom:14px}
               <li>Elige la función autorizarPermisos, toca Ejecutar y acepta los permisos nuevos (calendario, correo y Drive).</li>
               <li>Implementar &gt; Administrar implementaciones &gt; el lápiz &gt; Versión: Nueva versión &gt; Implementar. La URL no cambia.</li>
               <li>En Configuración del proyecto (la rueda dentada) deja la zona horaria en Bogotá.</li>
-              <li>Vuelve aquí, toca Probar conexión y debe decir versión 5.</li>
+              <li>Vuelve aquí, toca Probar conexión y debe decir versión 6.</li>
             </ol>
           </div>
         </details>
@@ -837,7 +855,7 @@ details .stack{padding-bottom:14px}
       <h2>Precios y margen</h2>
       <div class="stack">
         <p class="hint">La calculadora toma el costo real (filamento, impresora, impresiones que salen mal, componentes, tu trabajo, empaque y envío) y lo divide entre 1 menos el margen y la comisión. Así el margen es de verdad lo que te queda de cada venta. Los números de abajo son una sugerencia mía para empezar: tú decides los tuyos.</p>
-        <div class="aviso" id="pa-v4" hidden><span><strong>Con tu script actual estos valores se guardan solo en este dispositivo.</strong> Para compartirlos con tu socia, actualiza el script a la versión 5.</span></div>
+        <div class="aviso" id="pa-v4" hidden><span><strong>Con tu script actual estos valores se guardan solo en este dispositivo.</strong> Para compartirlos con tu socia, actualiza el script a la versión 6.</span></div>
         <div id="pa-cont" class="stack"></div>
         <p class="hint" id="pa-estado" role="status"></p>
         <div class="acciones">
@@ -984,13 +1002,19 @@ details .stack{padding-bottom:14px}
         </div>
       </div>
     </div>
-    <div class="field"><label for="ed-producto">Producto (si hay varios, sepáralos con " + ")</label><input id="ed-producto" type="text" autocomplete="off" maxlength="160"></div>
-    <div class="grid2">
-      <div class="field"><label for="ed-cantidad">Cantidad</label><input id="ed-cantidad" type="number" min="1" max="999" inputmode="numeric"></div>
-      <div class="field"><label for="ed-total">Valor total</label><div class="money"><input id="ed-total" type="text" inputmode="numeric" autocomplete="off"></div><button class="btn small ghost" id="btn-precio-editar" type="button">Calcular precio</button></div>
+    <div class="field" id="ed-prod-ro" hidden><span class="lbl">Producto</span><p id="ed-prod-ro-txt"></p></div>
+    <div class="stack" id="ed-prods">
+      <span class="lbl">Productos</span>
+      <div id="ed-items" class="items stack"></div>
+      <button type="button" class="btn add" id="ed-btn-agregar-item">+ Agregar otro producto</button>
+    </div>
+    <div class="field">
+      <label for="ed-total">Valor total</label>
+      <div class="money"><input id="ed-total" type="text" inputmode="numeric" autocomplete="off"></div>
+      <p class="hint" id="ed-total-hint"></p>
+      <button class="btn small ghost" id="ed-total-usar" type="button" hidden>Usar la suma de los productos</button>
     </div>
     <p class="hint" id="ed-pago-nota"></p>
-    <div class="field"><label for="ed-detalles">Detalles (color, tamaño, personalización)</label><textarea id="ed-detalles" rows="2" maxlength="600"></textarea></div>
     <div class="grid2 collapse">
       <div class="field"><label for="ed-estado">Estado</label><select id="ed-estado"></select></div>
       <div class="field">
@@ -1013,7 +1037,7 @@ details .stack{padding-bottom:14px}
     <div class="field"><label for="ed-direccion">Dirección y ciudad</label><textarea id="ed-direccion" rows="2"></textarea></div>
     <div class="field"><label for="ed-notas">Notas</label><textarea id="ed-notas" rows="2"></textarea></div>
     <details id="bloque-costos-editar">
-      <summary>Costos de impresión</summary>
+      <summary>Costos del pedido (empaque, envío y otros)</summary>
       <div id="costos-editar-cont"></div>
     </details>
     <p class="err" id="ed-err"></p>
@@ -1125,7 +1149,7 @@ var CONFIG = {
   URL_HOJA: ''
 };
 
-var APP_VERSION = '5.1';
+var APP_VERSION = '6.0';
 var URL_PUBLICA = 'https://chloe3d-hub.github.io/purchasetracker/';
 /* Lista de productos del catálogo web (mismo sitio de GitHub Pages). Solo sirve para sugerir nombres al crear fichas. */
 var CATALOGO_URL = 'https://chloe3d-hub.github.io/Catalogo/data/products.json';
@@ -1311,6 +1335,7 @@ function aplicarListas() {
 aplicarListas();
 function esV3() { return S.version >= 3; }
 function esV4() { return S.version >= 4; }
+function esV6() { return S.version >= 6; }
 function guardarDatos() { guardar(LS.datos, { version: S.version, config: S.config, gastos: S.gastos, fichas: S.fichas, ts: Date.now() }); }
 
 /* Conexión con la hoja */
@@ -1364,7 +1389,10 @@ function pintarAviso() {
       html += '<div class="aviso"><span><strong>Tu hoja usa la versión anterior del script.</strong> Todo lo de antes funciona, pero el calendario de Google, los costos, los gastos y el resumen por correo necesitan actualizarlo.</span>' +
         '<button class="btn small" type="button" data-aviso="actualizar">Cómo actualizarlo</button></div>';
     } else if (S.version === 3) {
-      html += '<div class="aviso"><span><strong>Hay una versión nueva del script.</strong> Trae las fichas de costo por producto, el precio de la luz y la lista de componentes. Lo de ahora sigue funcionando.</span>' +
+      html += '<div class="aviso"><span><strong>Hay una versión nueva del script.</strong> Trae las fichas de costo por producto, el precio de la luz, la lista de componentes y el precio y el costo de cada producto de un pedido. Lo de ahora sigue funcionando.</span>' +
+        '<button class="btn small" type="button" data-aviso="actualizar">Cómo actualizarlo</button></div>';
+    } else if (S.version < 6) {
+      html += '<div class="aviso"><span><strong>Hay una versión nueva del script.</strong> Con ella cada producto de un pedido guarda su propio precio y su propio costo de impresión. Mientras no la pongas, el pedido guarda solo un total.</span>' +
         '<button class="btn small" type="button" data-aviso="actualizar">Cómo actualizarlo</button></div>';
     }
   }
@@ -1536,7 +1564,6 @@ function pintarListas() {
   $('#dl-canales').innerHTML = S.listas.canales.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
   $('#dl-transportadoras').innerHTML = S.listas.transportadoras.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
   $('#dl-metodos').innerHTML = S.listas.metodos.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
-  pintarImpresoras('c-'); pintarImpresoras('ed-c-');
   pintarDatalistFichas();
 }
 
@@ -1555,92 +1582,11 @@ function ligarDinero(inp, alCambiar) {
 }
 function ponerDinero(inp, n) { inp.value = n > 0 ? miles(n) : ''; }
 
-/* Formulario: productos del pedido (uno o varios) */
-var itemSeq = 0;
-function poblarProducto(el) {
-  var sel = $('.it-producto', el), actual = sel.value;
-  sel.innerHTML = '<option value="">Elige la categoría</option>' +
-    S.listas.productos.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + '</option>'; }).join('') +
-    '<option value="' + OTRO + '">Otra…</option>';
-  if (actual && (actual === OTRO || S.listas.productos.indexOf(actual) >= 0)) sel.value = actual;
-  etiquetaCual(el);
-  sel.onchange = function () { etiquetaCual(el); if (sel.value === OTRO) $('.it-cual', el).focus(); };
-}
-function etiquetaCual(el) {
-  var otra = $('.it-producto', el).value === OTRO, i = $('.it-cual', el);
-  $('.it-cual-lbl', el).innerHTML = otra ? '¿Qué producto es? <span class="req">*</span>' : '¿Cuál es? <span class="opc">(si quieres anotarlo)</span>';
-  i.placeholder = otra ? 'Escribe el producto' : 'Ej: oni rojos, Stitch, ola japonesa';
-}
-function repoblarItems() { $$('#items [data-item]').forEach(poblarProducto); }
-function actualizarItems() {
-  var els = $$('#items [data-item]');
-  $('#items').classList.toggle('multi', els.length > 1);
-  els.forEach(function (el, i) {
-    $('.item-titulo', el).textContent = 'Producto ' + (i + 1);
-    $('.item-quitar', el).hidden = els.length < 2;
-  });
-}
-function agregarItem() {
-  var k = ++itemSeq, el = document.createElement('div');
-  el.className = 'item'; el.setAttribute('data-item', '');
-  el.innerHTML =
-    '<div class="item-head"><span class="item-titulo">Producto</span><button type="button" class="btn small ghost item-quitar">Quitar</button></div>' +
-    '<div class="grid2 collapse">' +
-      '<div class="field"><label for="it-prod-' + k + '">Categoría <span class="req">*</span></label>' +
-        '<select class="it-producto" id="it-prod-' + k + '"></select></div>' +
-      '<div class="field"><span class="lbl" id="it-lbl-' + k + '">Cantidad</span>' +
-        '<div class="stepper"><button type="button" class="it-menos" aria-label="Una menos">&minus;</button>' +
-        '<input type="number" class="it-cant" min="1" max="999" value="1" inputmode="numeric" aria-labelledby="it-lbl-' + k + '">' +
-        '<button type="button" class="it-mas" aria-label="Una más">+</button></div></div>' +
-    '</div>' +
-    '<div class="field"><label for="it-cual-' + k + '" class="it-cual-lbl">¿Cuál es?</label>' +
-      '<input type="text" class="it-cual" id="it-cual-' + k + '" autocomplete="off" maxlength="80">' +
-      '<p class="err it-err"></p></div>' +
-    '<div class="field"><label for="it-det-' + k + '">Detalles (color, tamaño, personalización)</label>' +
-      '<textarea class="it-detalles" id="it-det-' + k + '" rows="2"></textarea></div>';
-  $('#items').appendChild(el);
-  poblarProducto(el); actualizarItems();
-  return el;
-}
-function leerItems() {
-  return $$('#items [data-item]').map(function (el) {
-    var cat = $('.it-producto', el).value, cual = $('.it-cual', el).value.trim(), cant = parseInt($('.it-cant', el).value, 10);
-    return {
-      el: el, cat: cat, cual: cual,
-      nombre: cat === OTRO ? cual : (cual ? cat + ' (' + cual + ')' : cat),
-      cantidad: cant > 0 ? cant : 1,
-      detalles: $('.it-detalles', el).value.trim()
-    };
-  });
-}
-/* Un pedido siempre es una sola fila en la hoja. Con varios productos se unen con " + ". */
-function componerProductos(items) {
-  if (items.length === 1) return { producto: items[0].nombre, cantidad: items[0].cantidad, detalles: items[0].detalles };
-  return {
-    producto: items.map(function (i) { return i.nombre + (i.cantidad > 1 ? ' x' + i.cantidad : ''); }).join(' + '),
-    cantidad: items.reduce(function (a, i) { return a + i.cantidad; }, 0),
-    detalles: items.filter(function (i) { return i.detalles; }).map(function (i) { return i.nombre + ': ' + i.detalles; }).join(' | ')
-  };
-}
+/* Formulario: productos del pedido: ver 32-lineas.js */
 function textoProducto(p) {
   var t = String(p.producto || '');
   return t.indexOf(' + ') >= 0 ? t : t + (p.cantidad > 1 ? ' × ' + p.cantidad : '');
 }
-function onItemsClick(ev) {
-  var b = ev.target.closest('button'); if (!b) return;
-  var el = b.closest('[data-item]'); if (!el) return;
-  var cant = $('.it-cant', el);
-  if (b.classList.contains('it-menos')) cant.value = Math.max(1, (parseInt(cant.value, 10) || 1) - 1);
-  else if (b.classList.contains('it-mas')) cant.value = Math.min(999, (parseInt(cant.value, 10) || 1) + 1);
-  else if (b.classList.contains('item-quitar')) {
-    var it = leerItems().filter(function (x) { return x.el === el; })[0];
-    if ($$('#items [data-item]').length < 2) return;
-    if ((it.nombre || it.detalles) && !confirm('¿Quitar este producto del pedido?')) return;
-    el.remove(); actualizarItems();
-  }
-  prellenarEmpaque();
-}
-
 /* Formulario: saldo */
 function actualizarSaldo() {
   var total = soloNumero($('#total').value), pago = soloNumero($('#pago').value);
@@ -1680,7 +1626,7 @@ function leerFormulario(items) {
 function leerFormularioCompleto(items) {
   var d = leerFormulario(items);
   if (esV3()) {
-    var c = leerCostos('c-');
+    var c = costosDePedido('c-', items);
     Object.keys(c).forEach(function (k) { if (c[k] !== '') d[k] = c[k]; });
   }
   return d;
@@ -1689,12 +1635,8 @@ function validar(d, items) {
   var e = [];
   if (!d.cliente) e.push({ campo: 'cliente', msg: 'Escribe el nombre del cliente.' });
   if (!d.canal) e.push({ campo: 'canal', msg: 'Elige por dónde nos contactó.' });
-  items.forEach(function (it, i) {
-    var n = items.length > 1 ? ' del producto ' + (i + 1) : '';
-    if (!it.cat) e.push({ campo: 'producto', itemEl: it.el, donde: 'cat', msg: 'Elige la categoría' + n + '.' });
-    else if (it.cat === OTRO && !it.cual) e.push({ campo: 'producto', itemEl: it.el, donde: 'cual', msg: 'Escribe qué producto es' + n + '.' });
-  });
-  if (d.producto.length > 160 || d.detalles.length > 600) e.push({ campo: 'items', msg: 'Son demasiados productos o detalles para una sola fila de la hoja. Divide el pedido en dos.' });
+  validarLineas(items).forEach(function (x) { e.push(x); });
+  if (d.producto.length > (esV6() ? 300 : 160) || d.detalles.length > 600) e.push({ campo: 'items', msg: 'Son demasiados productos o detalles para un solo pedido. Divídelo en dos.' });
   if (!d.total) e.push({ campo: 'total', msg: 'Escribe el valor total.' });
   if (d.pago > d.total && d.total) e.push({ campo: 'pago', msg: 'Lo pagado no puede ser más que el total.' });
   var ftxt = $('#fecha').value.trim(), etxt = $('#entregaFecha').value.trim();
@@ -1704,19 +1646,15 @@ function validar(d, items) {
   else if (!isoDeTexto(etxt)) e.push({ campo: 'entregaFecha', msg: msgFecha });
   if (!d.entregaTipo) e.push({ campo: 'entregaTipo', msg: 'Elige si es envío o recogida.' });
   if (d.entregaTipo === 'Envío' && !d.entregaVia) e.push({ campo: 'transportadora', msg: 'Elige por dónde se envía.' });
-  if (esV3()) {
-    if (!decimalOk($('#c-horas').value)) e.push({ campo: 'c-horas', msg: 'Escribe solo el número, por ejemplo 3,5.' });
-    if (!decimalOk($('#c-gramos').value)) e.push({ campo: 'c-gramos', msg: 'Escribe solo el número, por ejemplo 120.' });
-  }
   return e;
 }
 function mostrarErrores(errs) {
-  $$('.err[data-for], .it-err').forEach(function (p) { p.textContent = ''; });
+  $$('.err[data-for], .it-err, .it-cost-err').forEach(function (p) { p.textContent = ''; });
   $$('[aria-invalid]').forEach(function (el) { el.removeAttribute('aria-invalid'); });
   errs.forEach(function (x) {
     if (x.itemEl) {
-      $('.it-err', x.itemEl).textContent = x.msg;
-      $(x.donde === 'cual' ? '.it-cual' : '.it-producto', x.itemEl).setAttribute('aria-invalid', 'true');
+      $(x.campo === 'costo' ? '.it-cost-err' : '.it-err', x.itemEl).textContent = x.msg;
+      var campoEl = $(SEL_ERR[x.donde] || '.it-producto', x.itemEl); if (campoEl) campoEl.setAttribute('aria-invalid', 'true');
       return;
     }
     var p = $('.err[data-for="' + x.campo + '"]'); if (p) p.textContent = x.msg;
@@ -1724,7 +1662,7 @@ function mostrarErrores(errs) {
   });
   if (errs.length) {
     var x0 = errs[0], primero;
-    if (x0.itemEl) primero = $(x0.donde === 'cual' ? '.it-cual' : '.it-producto', x0.itemEl);
+    if (x0.itemEl) primero = $(SEL_ERR[x0.donde] || '.it-producto', x0.itemEl);
     else primero = $('#' + x0.campo) || $('.err[data-for="' + x0.campo + '"]');
     var det = primero && primero.closest ? primero.closest('details') : null; if (det) det.open = true;
     if (primero) { primero.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (primero.focus) primero.focus({ preventScroll: true }); }
@@ -1733,47 +1671,130 @@ function mostrarErrores(errs) {
 function limpiarFormulario() {
   $('#form').reset();
   ['canal-otro', 'metodo-otro', 'transportadora-otro'].forEach(function (id) { $('#' + id).hidden = true; });
-  $('#items').innerHTML = ''; agregarItem();
+  delete $('#total').dataset.tocado;
+  ponerLineas('c-', null);
   ponerFecha('fecha', hoyISO());
   limpiarCostos('c-'); prellenarEmpaque();
-  actualizarSaldo(); actualizarEntrega(); mostrarErrores([]);
+  actualizarOrden('c-'); actualizarSaldo(); actualizarEntrega(); mostrarErrores([]);
 }
 
-/* Costos del pedido (versión 3). El mismo bloque sirve en "Nuevo pedido" y en "Editar". */
+/* Costos del pedido. El mismo bloque sirve en "Nuevo pedido" y en "Editar".
+   La impresión (horas, gramos, componentes) se anota en cada producto. Aquí va lo que es de todo el pedido. */
 function htmlCostos(p) {
   var dinero_ = function (id, etiqueta) {
     return '<div class="field"><label for="' + p + id + '">' + etiqueta + '</label><div class="money"><input id="' + p + id + '" type="text" inputmode="numeric" autocomplete="off"></div></div>';
   };
   return '<div class="stack">' +
-    '<div class="field" id="' + p + 'fichas-box" hidden>' +
-      '<span class="lbl">Rellenar con una ficha de producto</span>' +
-      '<div class="stack" id="' + p + 'fichas"></div>' +
-      '<div class="acciones"><button type="button" class="btn small" id="' + p + 'ficha-add">+ Usar una ficha</button>' +
-      '<button type="button" class="btn small ghost" id="' + p + 'ficha-guardar">Guardar estos números como ficha</button></div>' +
-      '<p class="hint" id="' + p + 'ficha-hint"></p>' +
-    '</div>' +
-    '<div class="field"><label for="' + p + 'impresora">Impresora</label><select id="' + p + 'impresora"></select></div>' +
-    '<div class="grid2">' +
-      '<div class="field"><label for="' + p + 'horas">Horas de impresión</label><input id="' + p + 'horas" type="text" inputmode="decimal" placeholder="Ej: 3,5" autocomplete="off"><p class="err" data-for="' + p + 'horas"></p></div>' +
-      '<div class="field"><label for="' + p + 'gramos">Gramos de filamento</label><input id="' + p + 'gramos" type="text" inputmode="decimal" placeholder="Ej: 120" autocomplete="off"><p class="err" data-for="' + p + 'gramos"></p></div>' +
-    '</div>' +
+    '<p class="hint">Las horas, los gramos y los componentes se anotan en cada producto, arriba. Aquí va lo que es de todo el pedido.</p>' +
     '<div class="grid2">' + dinero_('empaque', 'Empaque') + dinero_('envio', 'Envío que pagó el negocio') + '</div>' +
     dinero_('otros', 'Otros costos') +
     '<div class="saldo" id="' + p + 'resumen" data-estado="vacio" aria-live="polite"><span class="t">Costo y ganancia</span><span class="v">&mdash;</span></div>' +
     '<p class="hint" id="' + p + 'aviso"></p>' +
     '</div>';
 }
-function ligarCostos(p, totalFn) {
-  var refrescar = function () { pintarResumenCostos(p, totalFn()); };
-  TOTAL_FN[p] = totalFn;
+function ligarCostos(p) {
+  var refrescar = function () { pintarResumenCostos(p, soloNumero($(CTX[p].total).value)); };
   ['empaque', 'envio', 'otros'].forEach(function (k) { ligarDinero($('#' + p + k), refrescar); });
-  ['horas', 'gramos'].forEach(function (k) { $('#' + p + k).addEventListener('input', refrescar); });
-  $('#' + p + 'impresora').addEventListener('change', refrescar);
   $('#' + p + 'empaque').addEventListener('input', function () { this.dataset.tocado = '1'; });
-  ligarFichasEnCostos(p);
 }
 function pintarImpresoras(p, actual) {
   var sel = $('#' + p + 'impresora'); if (!sel) return;
+  pintarImpresorasSel(sel, actual);
+}
+function leerCostos(p) {
+  var m = function (id) { var d = $('#' + p + id).value.replace(/\D/g, ''); return d ? parseInt(d, 10) : ''; };
+  return { empaque: m('empaque'), envioNegocio: m('envio'), otros: m('otros') };
+}
+function ponerCostos(p, o) {
+  o = o || {};
+  ponerDinero($('#' + p + 'empaque'), Number(o.empaque) || 0);
+  ponerDinero($('#' + p + 'envio'), Number(o.envioNegocio) || 0);
+  ponerDinero($('#' + p + 'otros'), Number(o.otros) || 0);
+}
+function limpiarCostos(p) { ponerCostos(p, {}); $('#' + p + 'empaque').dataset.tocado = ''; pintarResumenCostos(p, soloNumero($('#total').value)); }
+/* El empaque de Ajustes es POR UNIDAD: en un pedido nuevo se escribe solo, multiplicado por las unidades, hasta que Lorena lo cambie a mano */
+function prellenarEmpaque() {
+  var inp = $('#c-empaque'); if (!inp || !esV3() || inp.dataset.tocado) return;
+  var unidades = unidadesDeLineas(leerLineas('c-')) || 1;
+  var nuevo = Math.round((Number(S.config.empaque) || 0) * unidades);
+  if ((nuevo > 0 ? miles(nuevo) : '') === inp.value) return;
+  ponerDinero(inp, nuevo); pintarResumenCostos('c-', soloNumero($('#total').value));
+}
+/* Cuánto cuesta el pedido: lo de cada producto más empaque, envío y otros. Es la misma cuenta que hace el script al guardar. */
+function calcularCostoLocal(p) {
+  var c = leerCostos(p), ls = leerLineas(p), n = function (v) { return isFinite(Number(v)) ? Number(v) : 0; };
+  var conImpresion = ls.some(function (l) { return n(l.horas) > 0 || n(l.gramos) > 0 || n(l.comps) > 0; });
+  if (!(conImpresion || n(c.empaque) > 0 || n(c.envioNegocio) > 0 || n(c.otros) > 0)) return null;
+  var suma = 0; ls.forEach(function (l) { suma += costoDeLineaLocal(l); });
+  return Math.round(suma + n(c.empaque) + n(c.envioNegocio) + n(c.otros));
+}
+function pintarResumenCostos(p, total) {
+  var box = $('#' + p + 'resumen'), av = $('#' + p + 'aviso');
+  if (!box) return;
+  var v = $('.v', box), costo = calcularCostoLocal(p);
+  var faltan = [], vistos = {};
+  leerLineas(p).forEach(function (l) { avisosLinea(l).forEach(function (a) { if (!vistos[a]) { vistos[a] = 1; faltan.push(a); } }); });
+  av.textContent = faltan.length ? 'Para que el costo sea real ' + faltan.join(' y ') + '.' :
+    'Todo esto es opcional. Lo puedes llenar después, cuando tengas las horas y los gramos reales.';
+  if (costo === null) { box.setAttribute('data-estado', 'vacio'); v.textContent = '—'; return; }
+  if (!total) { box.setAttribute('data-estado', 'debe'); v.textContent = 'Costo ' + dinero(costo); return; }
+  var g = total - costo;
+  box.setAttribute('data-estado', g >= 0 ? 'pagado' : 'exceso');
+  v.textContent = (g >= 0 ? 'Ganancia ' : 'Pérdida ') + dinero(Math.abs(g)) + (g >= 0 ? ' · ' + Math.round(g * 100 / total) + '%' : '') + '  (costo ' + dinero(costo) + ')';
+}
+
+/* 32-lineas.js */
+/* Productos del pedido. Cada producto lleva su cantidad, su precio y su costo de impresión.
+   Lo usan "Nuevo pedido" (prefijo 'c-', contenedor #items) y "Editar" (prefijo 'ed-c-', contenedor #ed-items).
+   El precio sale del catálogo y el costo de la ficha del producto; los dos se pueden cambiar a mano. */
+
+var CTX = {
+  'c-':    { items: '#items',    total: '#total',    hint: '#total-hint',    usar: '#total-usar',    agregar: '#btn-agregar-item' },
+  'ed-c-': { items: '#ed-items', total: '#ed-total', hint: '#ed-total-hint', usar: '#ed-total-usar', agregar: '#ed-btn-agregar-item' }
+};
+var itemSeq = 0;
+var SEL_ERR = { cat: '.it-producto', cual: '.it-cual', opcion: '.it-opcion', horas: '.it-horas', gramos: '.it-gramos' };
+var TXT_EXTRA = 'Impresión sin separar por producto';
+
+function normTxt(t) { return String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+function ctxDe(el) { return el.closest('#ed-items') ? 'ed-c-' : 'c-'; }
+
+/* ---------- Catálogo y fichas ---------- */
+/* Las categorías de Ajustes y, además, las del catálogo que falten (por ejemplo "Llaveros") */
+function categoriasDePedido() {
+  var cats = (S.listas.productos || []).slice(), vistas = {};
+  cats.forEach(function (c) { vistas[normTxt(c)] = 1; });
+  (S.catalogo.productos || []).forEach(function (p) {
+    var k = normTxt(p.categoria);
+    if (p.categoria && !vistas[k]) { vistas[k] = 1; cats.push(p.categoria); }
+  });
+  return cats;
+}
+function catalogoDeCategoria(cat) {
+  var k = normTxt(cat);
+  if (!k) return [];
+  return (S.catalogo.productos || []).filter(function (p) { return normTxt(p.categoria) === k; })
+    .sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+}
+/* La ficha de un producto: por el número del catálogo y, si no, por el nombre */
+function fichaParaProducto(cp, nombre) {
+  var f = null;
+  if (cp) {
+    f = S.fichas.filter(function (x) { return x.catalogoId !== '' && x.catalogoId != null && String(x.catalogoId) === String(cp.id); })[0] || null;
+    if (!f) f = S.fichas.filter(function (x) { return normTxt(x.nombre) === normTxt(cp.nombre); })[0] || null;
+  }
+  if (!f && nombre) f = S.fichas.filter(function (x) { return normTxt(x.nombre) === normTxt(nombre); })[0] || null;
+  return f;
+}
+function opcionesFichas(sel) {
+  var previo = sel.value;
+  var fs = S.fichas.slice().sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre), 'es'); });
+  sel.innerHTML = '<option value="">' + (fs.length ? 'Sin ficha: escribo los números' : 'Todavía no hay fichas') + '</option>' +
+    fs.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc(f.nombre) + '</option>'; }).join('');
+  if (previo && buscarFicha(previo)) sel.value = previo;
+}
+function pintarImpresorasSel(sel, actual) {
+  if (!sel) return;
   var previo = actual !== undefined ? actual : sel.value;
   var nombres = (S.config.impresoras || []).map(function (i) { return i.nombre; });
   if (previo && nombres.indexOf(previo) < 0) nombres.push(previo);
@@ -1781,58 +1802,552 @@ function pintarImpresoras(p, actual) {
   if (sel.innerHTML !== html) sel.innerHTML = html;
   sel.value = previo || '';
 }
-function leerCostos(p) {
-  var m = function (id) { var d = $('#' + p + id).value.replace(/\D/g, ''); return d ? parseInt(d, 10) : ''; };
-  var dec = function (id) { var t = $('#' + p + id).value.trim(); return t === '' ? '' : decimalDe(t); };
-  return { impresora: $('#' + p + 'impresora').value, horas: dec('horas'), gramos: dec('gramos'),
-    empaque: m('empaque'), envioNegocio: m('envio'), otros: m('otros') };
+
+/* ---------- Dibujar un producto ---------- */
+function htmlLinea(k) {
+  return '<div class="item-head"><span class="item-titulo">Producto</span><button type="button" class="btn small ghost item-quitar">Quitar</button></div>' +
+    '<p class="hint it-extra-nota" hidden>Este pedido se registró antes de separar los costos por producto. Reparte estas horas y estos gramos entre los productos y quita esta línea cuando termines.</p>' +
+    '<div class="it-main stack">' +
+    '<div class="grid2 collapse">' +
+      '<div class="field"><label for="it-prod-' + k + '">Categoría <span class="req">*</span></label>' +
+        '<select class="it-producto" id="it-prod-' + k + '"></select></div>' +
+      '<div class="field"><span class="lbl" id="it-lbl-' + k + '">Cantidad</span>' +
+        '<div class="stepper"><button type="button" class="it-menos" aria-label="Una menos">&minus;</button>' +
+        '<input type="number" class="it-cant" min="1" max="999" value="1" inputmode="numeric" aria-labelledby="it-lbl-' + k + '">' +
+        '<button type="button" class="it-mas" aria-label="Una más">+</button></div></div>' +
+    '</div>' +
+    '<div class="field it-cat-box"><label for="it-cat-' + k + '">¿Cuál es? <span class="opc">(del catálogo)</span></label>' +
+      '<select class="it-catalogo" id="it-cat-' + k + '"></select></div>' +
+    '<div class="field it-cual-box"><label for="it-cual-' + k + '" class="it-cual-lbl">¿Cuál es?</label>' +
+      '<input type="text" class="it-cual" id="it-cual-' + k + '" autocomplete="off" maxlength="80"></div>' +
+    '<p class="err it-err"></p>' +
+    '<div class="field it-opc-box" hidden><label for="it-opc-' + k + '">¿Cuál versión?</label><select class="it-opcion" id="it-opc-' + k + '"></select></div>' +
+    '<div class="grid2">' +
+      '<div class="field"><label for="it-precio-' + k + '">Precio de cada uno</label>' +
+        '<div class="money"><input class="it-precio" id="it-precio-' + k + '" type="text" inputmode="numeric" autocomplete="off"></div>' +
+        '<p class="hint it-precio-hint"></p></div>' +
+      '<div class="field"><span class="lbl">Subtotal</span><div class="it-subtotal" aria-live="polite">&mdash;</div></div>' +
+    '</div>' +
+    '<div class="field"><label for="it-det-' + k + '">Detalles (color, tamaño, personalización)</label>' +
+      '<textarea class="it-detalles" id="it-det-' + k + '" rows="2" maxlength="300"></textarea></div>' +
+    '</div>' +
+    '<details class="it-costos"><summary>Costo de impresión <span class="opc it-costo-res">(opcional)</span></summary>' +
+      '<div class="stack">' +
+        '<div class="field it-ficha-box"><label for="it-ficha-' + k + '">Ficha del producto</label><select class="it-ficha" id="it-ficha-' + k + '"></select></div>' +
+        '<div class="field"><label for="it-imp-' + k + '">Impresora</label><select class="it-impresora" id="it-imp-' + k + '"></select></div>' +
+        '<div class="grid2">' +
+          '<div class="field"><label for="it-horas-' + k + '">Horas de impresión</label><input class="it-horas" id="it-horas-' + k + '" type="text" inputmode="decimal" placeholder="Ej: 3,5" autocomplete="off"></div>' +
+          '<div class="field"><label for="it-gramos-' + k + '">Gramos de filamento</label><input class="it-gramos" id="it-gramos-' + k + '" type="text" inputmode="decimal" placeholder="Ej: 120" autocomplete="off"></div>' +
+        '</div>' +
+        '<div class="field"><label for="it-comps-' + k + '">Componentes (luces, conectores...)</label>' +
+          '<div class="money"><input class="it-comps" id="it-comps-' + k + '" type="text" inputmode="numeric" autocomplete="off"></div></div>' +
+        '<p class="hint it-costo-hint"></p>' +
+        '<p class="err it-cost-err"></p>' +
+        '<div class="acciones"><button type="button" class="btn small ghost it-calc">Calcular precio</button>' +
+        '<button type="button" class="btn small ghost it-ficha-guardar">Guardar estos números como ficha</button></div>' +
+      '</div></details>';
 }
-function ponerCostos(p, o) {
-  o = o || {};
-  reiniciarFichasEnCostos(p);                   // los valores que llegan son los definitivos: ninguna ficha los está llenando
-  pintarImpresoras(p, o.impresora || '');
-  $('#' + p + 'horas').value = o.horas === '' || o.horas == null ? '' : numTxt(o.horas);
-  $('#' + p + 'gramos').value = o.gramos === '' || o.gramos == null ? '' : numTxt(o.gramos);
-  ponerDinero($('#' + p + 'empaque'), Number(o.empaque) || 0);
-  ponerDinero($('#' + p + 'envio'), Number(o.envioNegocio) || 0);
-  ponerDinero($('#' + p + 'otros'), Number(o.otros) || 0);
+function agregarLinea(p, datos) {
+  p = p || 'c-';
+  var k = ++itemSeq, el = document.createElement('div');
+  el.className = 'item'; el.setAttribute('data-item', '');
+  el.innerHTML = htmlLinea(k);
+  $(CTX[p].items).appendChild(el);
+  ligarDinero($('.it-precio', el), function () { $('.it-precio', el).dataset.tocado = '1'; refrescarLinea(el); });
+  ligarDinero($('.it-comps', el), function () { refrescarLinea(el); });
+  poblarCategoria(el);
+  opcionesFichas($('.it-ficha', el));
+  pintarImpresorasSel($('.it-impresora', el), '');
+  if (datos) ponerLinea(el, datos);
+  actualizarItems(p); refrescarLinea(el);
+  return el;
 }
-function limpiarCostos(p) { ponerCostos(p, {}); $('#' + p + 'empaque').dataset.tocado = ''; pintarResumenCostos(p, soloNumero($('#total').value)); }
-/* Si definiste un empaque por defecto, aparece ya escrito en cada pedido nuevo (lo puedes cambiar). */
-/* El empaque de Ajustes es POR UNIDAD: en un pedido nuevo se escribe solo, multiplicado por las unidades, hasta que Lorena lo cambie a mano */
-function prellenarEmpaque() {
-  var inp = $('#c-empaque'); if (!inp || !esV3() || inp.dataset.tocado) return;
-  var unidades = leerItems().reduce(function (s, it) { return s + it.cantidad; }, 0) || 1;
-  var nuevo = Math.round((Number(S.config.empaque) || 0) * unidades);
-  if ((nuevo > 0 ? miles(nuevo) : '') === inp.value) return;
-  ponerDinero(inp, nuevo); pintarResumenCostos('c-', soloNumero($('#total').value));
+function agregarItem() { return agregarLinea('c-'); }
+
+function poblarCategoria(el) {
+  var sel = $('.it-producto', el), actual = sel.value, cats = categoriasDePedido();
+  sel.innerHTML = '<option value="">Elige la categoría</option>' +
+    cats.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + '</option>'; }).join('') +
+    '<option value="' + OTRO + '">Otra…</option>';
+  if (actual && (actual === OTRO || cats.indexOf(actual) >= 0)) sel.value = actual;
+  poblarCatalogo(el);
 }
-/* Misma cuenta que hace el script al guardar. Aquí solo sirve para mostrarla mientras escribes. */
-function calcularCostoLocal(c) {
-  var n = function (v) { var x = parseFloat(v); return isFinite(x) ? x : 0; };
-  if (!(n(c.horas) > 0 || n(c.gramos) > 0 || n(c.empaque) > 0 || n(c.envioNegocio) > 0 || n(c.otros) > 0)) return null;
-  var ph = 0;
-  (S.config.impresoras || []).forEach(function (i) { if (i.nombre === c.impresora) ph = n(i.costoHora); });
-  return Math.round(n(c.gramos) * n(S.config.costoGramo) + n(c.horas) * ph + n(c.empaque) + n(c.envioNegocio) + n(c.otros));
+/* Los productos del catálogo de la categoría elegida (si la categoría no tiene, queda solo el texto libre) */
+function poblarCatalogo(el) {
+  var cat = $('.it-producto', el).value, sel = $('.it-catalogo', el), previo = sel.value;
+  var lista = cat && cat !== OTRO ? catalogoDeCategoria(cat) : [];
+  $('.it-cat-box', el).hidden = !lista.length;
+  if (lista.length) {
+    sel.innerHTML = '<option value="">Elige el producto</option>' +
+      lista.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.nombre) + '</option>'; }).join('') +
+      '<option value="' + OTRO + '">Otro (no está en el catálogo)</option>';
+    if (previo && (previo === OTRO || lista.some(function (p) { return String(p.id) === previo; }))) sel.value = previo;
+  } else sel.innerHTML = '';
+  mostrarCual(el);
 }
-function pintarResumenCostos(p, total) {
-  var box = $('#' + p + 'resumen'), v = $('.v', box), av = $('#' + p + 'aviso');
-  if (!box) return;
-  var c = leerCostos(p), costo = calcularCostoLocal(c);
-  var faltan = [];
-  if (c.gramos > 0 && !(Number(S.config.costoGramo) > 0)) faltan.push('el costo por gramo');
-  if (c.horas > 0) {
-    var imp = (S.config.impresoras || []).filter(function (i) { return i.nombre === c.impresora; })[0];
-    if (!c.impresora) faltan.push('la impresora');
-    else if (!imp || !(Number(imp.costoHora) > 0)) faltan.push('el costo por hora de ' + c.impresora);
+function productoElegido(el) {
+  var cat = $('.it-producto', el).value, sel = $('.it-catalogo', el);
+  if (!cat || cat === OTRO || $('.it-cat-box', el).hidden || !sel.value || sel.value === OTRO) return null;
+  return productoCatalogoPorId(sel.value);
+}
+/* El texto libre aparece cuando no hay producto del catálogo que elegir, o cuando el producto no está en el catálogo */
+function mostrarCual(el) {
+  var cat = $('.it-producto', el).value, sel = $('.it-catalogo', el), hayLista = !$('.it-cat-box', el).hidden;
+  var obligatorio = cat === OTRO || (hayLista && sel.value === OTRO);
+  var visible = obligatorio || !hayLista;
+  $('.it-cual-box', el).hidden = !visible;
+  $('.it-cual-lbl', el).innerHTML = obligatorio ? '¿Qué producto es? <span class="req">*</span>' : '¿Cuál es? <span class="opc">(si quieres anotarlo)</span>';
+  $('.it-cual', el).placeholder = obligatorio ? 'Escribe el producto' : 'Ej: oni rojos, Stitch, ola japonesa';
+}
+/* Si el producto tiene varios precios (con luz / sin luz...), se pide elegir cuál */
+function poblarOpciones(el, cp, elegida) {
+  var box = $('.it-opc-box', el), sel = $('.it-opcion', el), ops = cp && cp.opciones && cp.opciones.length ? cp.opciones : [];
+  box.hidden = !ops.length;
+  if (!ops.length) { sel.innerHTML = ''; return; }
+  sel.innerHTML = '<option value="">Elige la versión</option>' + ops.map(function (o, i) {
+    return '<option value="' + i + '">' + esc(o.label + ' · ' + dinero(o.valor)) + '</option>';
+  }).join('');
+  var i = -1;
+  if (elegida) ops.forEach(function (o, j) { if (normTxt(o.label) === normTxt(elegida)) i = j; });
+  sel.value = i >= 0 ? String(i) : '';
+}
+function opcionElegida(el, cp) {
+  if (!cp || !cp.opciones || !cp.opciones.length || $('.it-opc-box', el).hidden) return null;
+  var v = $('.it-opcion', el).value;
+  return v === '' ? null : (cp.opciones[parseInt(v, 10)] || null);
+}
+function repoblarItems() {
+  Object.keys(CTX).forEach(function (p) {
+    $$(CTX[p].items + ' [data-item]').forEach(function (el) {
+      poblarCategoria(el);
+      pintarImpresorasSel($('.it-impresora', el));
+    });
+  });
+}
+function actualizarItems(p) {
+  var els = $$(CTX[p].items + ' [data-item]');
+  $(CTX[p].items).classList.toggle('multi', els.length > 1 || els.some(function (e) { return e.dataset.extra; }));
+  var n = 0;
+  els.forEach(function (el) {
+    if (!el.dataset.extra) n++;
+    $('.item-titulo', el).textContent = el.dataset.extra ? TXT_EXTRA : 'Producto ' + n;
+    $('.item-quitar', el).hidden = els.length < 2;
+  });
+}
+
+/* ---------- Leer un producto ---------- */
+function leerLinea(el) {
+  var cat = $('.it-producto', el).value, cp = productoElegido(el), cual = $('.it-cual', el).value.trim();
+  var fijo = !cp && el.dataset.nombreFijo ? el.dataset : null;      // producto del catálogo que ya no aparece en la lista: se conserva tal cual
+  var op = opcionElegida(el, cp), cant = parseInt($('.it-cant', el).value, 10);
+  var t = function (cls) { var v = $(cls, el).value.trim(); return v === '' ? '' : (decimalOk(v) ? decimalDe(v) : NaN); };
+  var nombre;
+  if (el.dataset.extra) nombre = TXT_EXTRA;
+  else if (fijo) nombre = fijo.nombreFijo;
+  else if (cp) nombre = cp.nombre + (op ? ' (' + op.label.toLowerCase() + ')' : '');
+  else if (cat === OTRO) nombre = cual;
+  else nombre = cual ? cat + ' (' + cual + ')' : cat;
+  var sinCual = !fijo && (cat === OTRO || (!$('.it-cat-box', el).hidden && $('.it-catalogo', el).value === OTRO));
+  return {
+    el: el, extra: !!el.dataset.extra, cat: cat, cp: cp, cid: cp ? String(cp.id) : (fijo ? fijo.cid || '' : ''), cual: cual, sinCual: sinCual,
+    opcion: op ? op.label : (fijo ? fijo.opcion || '' : ''), opcionFalta: !!(cp && cp.opciones && cp.opciones.length && !op),
+    nombre: nombre, cantidad: cant > 0 ? cant : 1,
+    precio: soloNumero($('.it-precio', el).value), detalles: $('.it-detalles', el).value.trim(),
+    fid: $('.it-ficha', el).value, impresora: $('.it-impresora', el).value,
+    horas: t('.it-horas'), gramos: t('.it-gramos'), comps: soloNumero($('.it-comps', el).value)
+  };
+}
+function leerLineas(p) { return $$(CTX[p].items + ' [data-item]').map(leerLinea); }
+function leerItems() { return leerLineas('c-'); }
+function unidadesDeLineas(ls) { return ls.filter(function (l) { return !l.extra; }).reduce(function (s, l) { return s + l.cantidad; }, 0); }
+
+/* Cuánto cuesta imprimir ese producto con los precios de hoy */
+function costoDeLineaLocal(l) {
+  var n = function (v) { return isFinite(Number(v)) ? Number(v) : 0; };
+  return n(l.gramos) * (Number(S.config.costoGramo) || 0) + n(l.horas) * precioHoraDe(l.impresora) + n(l.comps);
+}
+function avisosLinea(l) {
+  var a = [];
+  if (l.gramos > 0 && !(Number(S.config.costoGramo) > 0)) a.push('falta el costo por gramo en Ajustes');
+  if (l.horas > 0) {
+    if (!l.impresora) a.push('falta elegir la impresora');
+    else if (!(precioHoraDe(l.impresora) > 0)) a.push('falta el costo por hora de ' + l.impresora + ' en Ajustes');
   }
-  av.textContent = faltan.length ? 'Para que el costo sea real falta poner ' + faltan.join(' y ') + (c.impresora || c.gramos > 0 ? ' en Ajustes.' : '.') :
-    'Todo esto es opcional. Lo puedes llenar después, cuando tengas las horas y los gramos reales.';
-  if (costo === null) { box.setAttribute('data-estado', 'vacio'); v.textContent = '—'; return; }
-  if (!total) { box.setAttribute('data-estado', 'debe'); v.textContent = 'Costo ' + dinero(costo); return; }
-  var g = total - costo;
-  box.setAttribute('data-estado', g >= 0 ? 'pagado' : 'exceso');
-  v.textContent = (g >= 0 ? 'Ganancia ' : 'Pérdida ') + dinero(Math.abs(g)) + (g >= 0 ? ' · ' + Math.round(g * 100 / total) + '%' : '') + '  (costo ' + dinero(costo) + ')';
+  return a;
+}
+
+/* ---------- Poner datos en un producto (al editar) ---------- */
+/* l viene con la forma que guarda la hoja: { n, cat, cid, fid, op, q, pu, det, imp, h, g, c, x } */
+function ponerLinea(el, l) {
+  var sel = $('.it-producto', el), cats = categoriasDePedido(), cp = l.cid ? productoCatalogoPorId(l.cid) : null;
+  if (l.x) el.dataset.extra = '1'; else delete el.dataset.extra;
+  var cual = '', cat = l.cat || '';
+  if (!l.x) {
+    if (cp && categoriaEnLista(cats, cp.categoria)) cat = categoriaEnLista(cats, cp.categoria);
+    cat = categoriaEnLista(cats, cat);                       // si la categoría ya no existe en la lista, pasa a "Otra"
+    if (!cat) { cat = OTRO; cual = l.n || ''; }
+    else if (!cp) {
+      var m = new RegExp('^' + cat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\((.*)\\)$', 'i').exec(l.n || '');
+      cual = m ? m[1] : (normTxt(l.n) === normTxt(cat) ? '' : (l.n || ''));
+    }
+    sel.value = cat;
+    poblarCatalogo(el);
+    if (cat !== OTRO && !$('.it-cat-box', el).hidden) $('.it-catalogo', el).value = cp ? String(cp.id) : (cual ? OTRO : '');
+    mostrarCual(el);
+    $('.it-cual', el).value = cual;
+    if (l.cid && !cp && l.n) { el.dataset.nombreFijo = l.n; el.dataset.cid = l.cid; el.dataset.opcion = l.op || ''; }
+    poblarOpciones(el, cp, l.op || '');
+    precioDeCatalogo(el, false, true);
+    $('.it-cant', el).value = String(Math.max(1, parseInt(l.q, 10) || 1));
+    ponerDinero($('.it-precio', el), Number(l.pu) || 0);
+    if (Number(l.pu) > 0) $('.it-precio', el).dataset.tocado = '1';
+    $('.it-detalles', el).value = l.det || '';
+  } else {
+    $('.it-extra-nota', el).hidden = false;
+    $$('.it-main', el).forEach(function (m) { m.hidden = true; });
+    $('.it-costos', el).open = true; $('.it-calc', el).hidden = true;
+  }
+  var f = l.fid ? buscarFicha(l.fid) : null;
+  opcionesFichas($('.it-ficha', el)); $('.it-ficha', el).value = f ? f.id : '';
+  pintarImpresorasSel($('.it-impresora', el), l.imp || '');
+  $('.it-horas', el).value = l.h === '' || l.h == null ? '' : numTxt(l.h);
+  $('.it-gramos', el).value = l.g === '' || l.g == null ? '' : numTxt(l.g);
+  ponerDinero($('.it-comps', el), Number(l.c) || 0);
+  ['horas', 'gramos', 'comps', 'impresora'].forEach(function (c) { delete $('.it-' + c, el).dataset.auto; });
+  /* Lo guardado se toma como lo que dio la ficha, así al cambiar las unidades solo se mueve lo que la ficha aporta */
+  if (f && !l.x) {
+    var q = Math.max(1, parseInt(l.q, 10) || 1), cc = costoComponentes(f);
+    $('.it-horas', el).dataset.auto = String(redondear((Number(f.horas) || 0) * q, 2));
+    $('.it-gramos', el).dataset.auto = String(redondear((Number(f.gramos) || 0) * q, 1));
+    $('.it-comps', el).dataset.auto = String(Math.round(cc.total * q));
+    if (f.impresora && f.impresora === l.imp) $('.it-impresora', el).dataset.auto = f.impresora;
+  }
+  if (Number(l.h) > 0 || Number(l.g) > 0 || Number(l.c) > 0) $('.it-costos', el).open = true;
+}
+function categoriaEnLista(cats, c) {
+  for (var i = 0; i < cats.length; i++) if (normTxt(cats[i]) === normTxt(c)) return cats[i];
+  return '';
+}
+function ponerLineas(p, ls) {
+  $(CTX[p].items).innerHTML = '';
+  (ls && ls.length ? ls : [null]).forEach(function (l) { agregarLinea(p, l || undefined); });
+  actualizarItems(p); actualizarOrden(p);
+}
+
+/* ---------- Lo que se guarda: un producto en forma de hoja y en forma de resumen del pedido ---------- */
+function lineaParaApi(l) {
+  var o = { n: l.nombre, q: l.cantidad };
+  if (l.cat && l.cat !== OTRO && !l.extra) o.cat = l.cat;
+  if (l.cid) o.cid = l.cid;
+  if (l.fid) o.fid = l.fid;
+  if (l.opcion) o.op = l.opcion;
+  if (l.precio > 0) o.pu = l.precio;
+  if (l.detalles) o.det = l.detalles;
+  if (l.impresora) o.imp = l.impresora;
+  if (Number(l.horas) > 0) o.h = Number(l.horas);
+  if (Number(l.gramos) > 0) o.g = Number(l.gramos);
+  if (l.comps > 0) o.c = l.comps;
+  if (l.extra) o.x = 1;
+  return o;
+}
+/* Forma canónica de una línea ya guardada (sin el costo k que agrega la hoja), para saber si cambió algo */
+function canonLinea(l) {
+  var o = {}, orden = ['n', 'q', 'cat', 'cid', 'fid', 'op', 'pu', 'det', 'imp', 'h', 'g', 'c', 'x'];
+  orden.forEach(function (k) { if (l[k] !== undefined && l[k] !== '' && l[k] !== null) o[k] = l[k]; });
+  return o;
+}
+/* Con el script anterior no existe el detalle por producto: todo se resume en las columnas de siempre.
+   Si dos productos usan impresoras distintas, el costo de las horas de la segunda se pasa a "otros" para que el costo no se desvíe. */
+function resumenImpresionLocal(ls) {
+  var horasPor = {}, n = function (v) { return isFinite(Number(v)) ? Number(v) : 0; };
+  ls.forEach(function (l) { if (l.impresora) horasPor[l.impresora] = (horasPor[l.impresora] || 0) + n(l.horas) + 0.0001; });
+  var nombres = Object.keys(horasPor).sort(function (a, b) { return horasPor[b] - horasPor[a]; }), dom = nombres[0] || '';
+  var horas = 0, gramos = 0, comps = 0, otrosExtra = 0;
+  ls.forEach(function (l) {
+    gramos += n(l.gramos); comps += n(l.comps);
+    if (!l.impresora || l.impresora === dom) horas += n(l.horas);
+    else otrosExtra += n(l.horas) * precioHoraDe(l.impresora);
+  });
+  return { impresora: dom, horas: horas > 0 ? redondear(horas, 2) : '', gramos: gramos > 0 ? redondear(gramos, 1) : '', comps: comps, otrosExtra: otrosExtra };
+}
+function horasGramosTotales(ls) {
+  var h = 0, g = 0, n = function (v) { return isFinite(Number(v)) ? Number(v) : 0; };
+  ls.forEach(function (l) { h += n(l.horas); g += n(l.gramos); });
+  return { horas: h > 0 ? redondear(h, 2) : '', gramos: g > 0 ? redondear(g, 1) : '' };
+}
+/* Un pedido siempre es una sola fila en la hoja. Con varios productos se unen con " + ". */
+function componerProductos(ls) {
+  var items = ls.filter(function (l) { return !l.extra; });
+  if (items.length === 1) return { producto: items[0].nombre, cantidad: items[0].cantidad, detalles: items[0].detalles };
+  return {
+    producto: items.map(function (i) { return i.nombre + (i.cantidad > 1 ? ' x' + i.cantidad : ''); }).join(' + '),
+    cantidad: items.reduce(function (a, i) { return a + i.cantidad; }, 0),
+    detalles: items.filter(function (i) { return i.detalles; }).map(function (i) { return i.nombre + ': ' + i.detalles; }).join(' | ')
+  };
+}
+/* Los campos de impresión y costos del pedido, a partir de los productos y de los costos de todo el pedido */
+function costosDePedido(p, ls) {
+  var c = leerCostos(p), o = { empaque: c.empaque, envioNegocio: c.envioNegocio, otros: c.otros };
+  if (esV6()) {
+    var r = horasGramosTotales(ls), res = resumenImpresionLocal(ls);
+    o.impresora = res.impresora; o.horas = r.horas; o.gramos = r.gramos;
+    o.lineas = ls.map(lineaParaApi);
+  } else {
+    var s = resumenImpresionLocal(ls);
+    o.impresora = s.impresora; o.horas = s.horas; o.gramos = s.gramos;
+    var extra = Math.round(s.comps + s.otrosExtra);
+    if (extra > 0) o.otros = (Number(c.otros) || 0) + extra;
+  }
+  return o;
+}
+
+/* ---------- Un producto cambió: precio, ficha y costos ---------- */
+function precioDeCatalogo(el, reiniciar, soloTexto) {
+  var cp = productoElegido(el), inp = $('.it-precio', el), hint = $('.it-precio-hint', el), precio = 0, txt = '';
+  if (cp) {
+    var op = opcionElegida(el, cp);
+    txt = cp.precio ? 'En el catálogo: ' + cp.precio : '';
+    if (cp.opciones && cp.opciones.length) { if (op) precio = op.valor; else txt += (txt ? ' · ' : '') + 'elige la versión para poner el precio'; }
+    else if (cp.precioNum > 0) precio = cp.precioNum;
+    else txt += (txt ? ' · ' : '') + 'este precio varía: escríbelo';
+  }
+  if (!soloTexto) {
+    if (reiniciar) delete inp.dataset.tocado;
+    if (!inp.dataset.tocado) ponerDinero(inp, precio);
+  }
+  hint.textContent = txt;
+}
+function reiniciarCostosLinea(el) {
+  ['horas', 'gramos', 'comps'].forEach(function (c) { var i = $('.it-' + c, el); i.value = ''; delete i.dataset.auto; });
+  var imp = $('.it-impresora', el); imp.value = ''; delete imp.dataset.auto;
+}
+/* Llena horas, gramos, componentes e impresora con lo de la ficha (por las unidades del producto). Los números que escribiste a mano encima se conservan. */
+function aplicarFichaLinea(el) {
+  var f = buscarFicha($('.it-ficha', el).value), q = Math.max(1, parseInt($('.it-cant', el).value, 10) || 1), cc = f ? costoComponentes(f) : { total: 0, faltan: [] };
+  ponerAuto($('.it-horas', el), f ? redondear((Number(f.horas) || 0) * q, 2) : 0, false);
+  ponerAuto($('.it-gramos', el), f ? redondear((Number(f.gramos) || 0) * q, 1) : 0, false);
+  ponerAuto($('.it-comps', el), Math.round(cc.total * q), true);
+  var imp = $('.it-impresora', el), auto = imp.dataset.auto || '';
+  if (f && f.impresora) {
+    if (imp.value === '' || imp.value === auto) { pintarImpresorasSel(imp, f.impresora); imp.dataset.auto = f.impresora; }
+  } else if (auto && imp.value === auto) { imp.value = ''; imp.dataset.auto = ''; }
+  var notas = [];
+  if (f) {
+    if (!(Number(f.horas) > 0) && !(Number(f.gramos) > 0)) notas.push('La ficha "' + f.nombre + '" todavía no tiene horas ni gramos.');
+    cc.faltan.forEach(function (n) { notas.push('"' + n + '" ya no está en tu lista de componentes y no se sumó.'); });
+  }
+  el.dataset.fichaNota = notas.join(' ');
+}
+function vincularFicha(el) {
+  var l = leerLinea(el), f = l.extra ? null : fichaParaProducto(l.cp, l.nombre);
+  opcionesFichas($('.it-ficha', el)); $('.it-ficha', el).value = f ? f.id : '';
+  reiniciarCostosLinea(el); aplicarFichaLinea(el);
+  el.dataset.fichaAuto = f ? '1' : '';
+}
+function alElegirProducto(el) {
+  delete el.dataset.nombreFijo; delete el.dataset.cid; delete el.dataset.opcion;
+  var cp = productoElegido(el);
+  poblarOpciones(el, cp, '');
+  precioDeCatalogo(el, true);
+  vincularFicha(el);
+  refrescarLinea(el);
+}
+function textoAyudaLinea(l, el) {
+  var ficha = l.fid ? buscarFicha(l.fid) : null, t = [];
+  if (ficha) t.push((el.dataset.fichaAuto === '1' ? 'Se llenó con la ficha "' + ficha.nombre + '"' : 'Ficha "' + ficha.nombre + '"') + ' (por ' + plural(l.cantidad, 'unidad', 'unidades') + '). Puedes cambiar los números.');
+  else if ((l.cp || l.cual) && esV4()) t.push('Este producto todavía no tiene ficha. Escribe las horas y los gramos y toca "Guardar estos números como ficha": la próxima vez se llenan solos.');
+  if (el.dataset.fichaNota) t.push(el.dataset.fichaNota);
+  var av = avisosLinea(l); if (av.length) t.push('Para que el costo sea real ' + av.join(' y ') + '.');
+  return t.filter(Boolean).join(' ');
+}
+/* Pone al día lo que se ve de un producto (subtotal, costo y avisos) y luego el total del pedido */
+function refrescarLinea(el) {
+  var l = leerLinea(el), p = ctxDe(el);
+  var sub = l.precio * l.cantidad;
+  $('.it-subtotal', el).textContent = sub > 0 ? dinero(sub) + (l.cantidad > 1 ? ' (' + l.cantidad + ' × ' + dinero(l.precio) + ')' : '') : '—';
+  var costo = Math.round(costoDeLineaLocal(l)), res = $('.it-costo-res', el);
+  res.textContent = costo > 0 ? '· costo ' + dinero(costo) : '(opcional)';
+  $('.it-costo-hint', el).textContent = esV4() || S.fichas.length ? textoAyudaLinea(l, el) : '';
+  $('.it-ficha-box', el).hidden = !esV4() || !!l.extra;
+  $('.it-ficha-guardar', el).hidden = !esV4() || !!l.extra;
+  actualizarOrden(p);
+}
+
+/* ---------- El total del pedido sigue la suma de los productos hasta que lo escribas a mano ---------- */
+function sumaDeLineas(ls) { return ls.filter(function (l) { return !l.extra; }).reduce(function (s, l) { return s + l.precio * l.cantidad; }, 0); }
+function actualizarOrden(p) {
+  var ls = leerLineas(p), suma = sumaDeLineas(ls), tot = $(CTX[p].total), hint = $(CTX[p].hint), usar = $(CTX[p].usar);
+  if (!tot) return;
+  if (!tot.dataset.tocado) ponerDinero(tot, suma);
+  var difiere = tot.dataset.tocado && suma > 0 && soloNumero(tot.value) !== suma;
+  if (hint) hint.textContent = difiere ? 'Los productos suman ' + dinero(suma) + '. El total que escribiste es distinto.' : (suma > 0 && ls.filter(function (l) { return !l.extra; }).length > 1 ? 'Es la suma de los precios de los productos.' : '');
+  if (usar) usar.hidden = !difiere;
+  if (p === 'c-') { actualizarSaldo(); prellenarEmpaque(); }
+  pintarResumenCostos(p, soloNumero(tot.value));
+}
+function ligarTotal(p) {
+  var inp = $(CTX[p].total);
+  ligarDinero(inp, function () {
+    if (soloNumero(inp.value)) inp.dataset.tocado = '1'; else delete inp.dataset.tocado;
+    actualizarOrden(p);
+  });
+  $(CTX[p].usar).addEventListener('click', function () { delete inp.dataset.tocado; actualizarOrden(p); });
+}
+
+/* ---------- Eventos ---------- */
+function ligarLineas(p) {
+  var cont = $(CTX[p].items);
+  cont.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var el = b.closest('[data-item]'); if (!el) return;
+    var cant = $('.it-cant', el);
+    if (b.classList.contains('it-menos')) { cant.value = Math.max(1, (parseInt(cant.value, 10) || 1) - 1); alCambiarCantidad(el); }
+    else if (b.classList.contains('it-mas')) { cant.value = Math.min(999, (parseInt(cant.value, 10) || 1) + 1); alCambiarCantidad(el); }
+    else if (b.classList.contains('item-quitar')) {
+      var l = leerLinea(el), todas = leerLineas(p);
+      if (todas.length < 2) return;
+      if (!l.extra && todas.filter(function (x) { return !x.extra; }).length < 2) { toast('El pedido necesita al menos un producto.', 'error'); return; }
+      if ((l.nombre || l.detalles || l.precio || l.horas || l.gramos) && !confirm(l.extra ? '¿Quitar esta línea de impresión sin separar?' : '¿Quitar este producto del pedido?')) return;
+      el.remove(); actualizarItems(p); actualizarOrden(p);
+    }
+    else if (b.classList.contains('it-calc')) abrirPrecioDeLinea(el);
+    else if (b.classList.contains('it-ficha-guardar')) guardarLineaComoFicha(el);
+  });
+  cont.addEventListener('input', function (ev) {
+    var el = ev.target.closest('[data-item]'); if (!el) return;
+    var t = ev.target;
+    if (t.matches('.it-cant')) alCambiarCantidad(el);
+    else if (t.matches('.it-cual')) { delete el.dataset.nombreFijo; refrescarLinea(el); }
+    else if (t.matches('.it-horas, .it-gramos, .it-detalles')) refrescarLinea(el);
+  });
+  cont.addEventListener('change', function (ev) {
+    var el = ev.target.closest('[data-item]'); if (!el) return;
+    var t = ev.target;
+    if (t.matches('.it-producto')) { poblarCatalogo(el); alElegirProducto(el); if (t.value === OTRO) $('.it-cual', el).focus(); }
+    else if (t.matches('.it-catalogo')) { mostrarCual(el); alElegirProducto(el); if (t.value === OTRO) $('.it-cual', el).focus(); }
+    else if (t.matches('.it-opcion')) { precioDeCatalogo(el, true); refrescarLinea(el); }
+    else if (t.matches('.it-ficha')) { delete el.dataset.fichaAuto; aplicarFichaLinea(el); refrescarLinea(el); }
+    else if (t.matches('.it-impresora')) { refrescarLinea(el); }
+    else if (t.matches('.it-cual')) {
+      var sinNumeros = !$('.it-horas', el).value && !$('.it-gramos', el).value && !$('.it-comps', el).value;
+      if (!$('.it-ficha', el).value && sinNumeros && !el.dataset.extra) vincularFicha(el);
+      refrescarLinea(el);
+    }
+  });
+  $(CTX[p].agregar).addEventListener('click', function () {
+    var el = agregarLinea(p); $('.it-producto', el).focus();
+    if (p === 'c-') prellenarEmpaque();
+  });
+  ligarTotal(p);
+}
+function alCambiarCantidad(el) {
+  aplicarFichaLinea(el);
+  refrescarLinea(el);
+}
+
+/* ---------- Revisar los productos antes de guardar ---------- */
+function validarLineas(ls) {
+  var e = [];
+  var reales = ls.filter(function (l) { return !l.extra; });
+  if (!reales.length && ls.length) e.push({ campo: 'producto', itemEl: ls[0].el, donde: 'cat', msg: 'Agrega al menos un producto.' });
+  var varios = reales.length > 1, n = 0;
+  ls.forEach(function (l) {
+    if (!l.extra) n++;
+    var donde = varios ? ' del producto ' + n : '';
+    if (!l.extra) {
+      if (!l.cat) e.push({ campo: 'producto', itemEl: l.el, donde: 'cat', msg: 'Elige la categoría' + donde + '.' });
+      else if (l.sinCual && !l.cual) e.push({ campo: 'producto', itemEl: l.el, donde: 'cual', msg: 'Escribe qué producto es' + donde + '.' });
+      else if (l.opcionFalta) e.push({ campo: 'producto', itemEl: l.el, donde: 'opcion', msg: 'Elige la versión' + donde + ' (con luz, sin luz...).' });
+    }
+    var h = $('.it-horas', l.el).value, g = $('.it-gramos', l.el).value;
+    if (!decimalOk(h)) e.push({ campo: 'costo', itemEl: l.el, donde: 'horas', msg: 'Horas de impresión' + donde + ': escribe solo el número, por ejemplo 3,5.' });
+    else if (!decimalOk(g)) e.push({ campo: 'costo', itemEl: l.el, donde: 'gramos', msg: 'Gramos de filamento' + donde + ': escribe solo el número, por ejemplo 120.' });
+  });
+  return e;
+}
+/* ---------- Calculadora de precio de un producto ---------- */
+function abrirPrecioDeLinea(el) {
+  var l = leerLinea(el);
+  var minutos = 0, f = buscarFicha(l.fid); if (f) minutos = (Number(f.minutos) || 0) * l.cantidad;
+  abrirPrecio({
+    cant: l.cantidad, fichaId: l.fid || '',
+    datos: { impresora: l.impresora, horas: Number(l.horas) || 0, gramos: Number(l.gramos) || 0, otros: l.comps, minutos: minutos },
+    alUsar: function (precio, unidades) {
+      var inp = $('.it-precio', el), u = Math.max(1, unidades || l.cantidad), uno = Math.ceil(precio / u);
+      ponerDinero(inp, uno); inp.dataset.tocado = '1'; refrescarLinea(el);
+      return 'Precio de cada uno: ' + dinero(uno) + (u > 1 ? ' (calculado para ' + u + ' unidades)' : '') + '. Lo puedes cambiar.';
+    }
+  });
+}
+
+/* ---------- Guardar los números de un producto como ficha ---------- */
+function guardarLineaComoFicha(el) {
+  var l = leerLinea(el);
+  if (!(Number(l.horas) > 0) && !(Number(l.gramos) > 0)) { toast('Primero escribe las horas o los gramos de la impresión.', 'error'); return; }
+  var base = baseFicha(l.cp ? l.cp.nombre : l.nombre, l.cp ? l.cp.categoria : (l.cat && l.cat !== OTRO ? l.cat : ''), l.impresora, Number(l.horas) || 0, Number(l.gramos) || 0, l.cantidad);
+  if (l.cp) base.catalogoId = l.cp.id;
+  base.alGuardar = function (f) { $('.it-ficha', el).value = f.id; el.dataset.fichaAuto = ''; refrescarLinea(el); };
+  abrirFicha(base);
+}
+/* Al guardar un pedido: si un producto trae horas o gramos y no tiene ficha, se ofrece guardarla (una sola sugerencia) */
+function sugerirFicha(d, ls) {
+  if (!esV4()) return null;
+  for (var i = 0; i < ls.length; i++) {
+    var l = ls[i]; if (l.extra || !l.nombre) continue;
+    if (!(Number(l.horas) > 0) && !(Number(l.gramos) > 0)) continue;
+    var nombre = l.cp ? l.cp.nombre : l.nombre;
+    if (l.fid || fichaParaProducto(l.cp, l.nombre) || fichaPorNombre(nombre)) continue;
+    var b = baseFicha(nombre, l.cp ? l.cp.categoria : (l.cat && l.cat !== OTRO ? l.cat : ''), l.impresora, Number(l.horas) || 0, Number(l.gramos) || 0, l.cantidad);
+    if (l.cp) b.catalogoId = l.cp.id;
+    return b;
+  }
+  return null;
+}
+function pintarBloquesFichas() { $$('.it-ficha').forEach(opcionesFichas); $$('[data-item]').forEach(refrescarLinea); }
+
+/* ---------- Pedidos que ya existían: se leen con la forma nueva ---------- */
+function categoriaDeTexto(t) {
+  var m = /^(.*?)\s*\(/.exec(String(t || '')), cat = (m ? m[1] : String(t || '')).trim();
+  return categoriaEnLista(categoriasDePedido(), cat);
+}
+function lineasDePedido(pd) {
+  if (pd.lineas && pd.lineas.length) return pd.lineas.map(canonLinea);
+  var prod = String(pd.producto || '').trim(), partes = prod ? prod.split(' + ') : [], res = [];
+  var conImpresion = Number(pd.horas) > 0 || Number(pd.gramos) > 0;
+  var unir = function (o) {
+    var cp = productoCatalogoPorNombre(o.n); if (cp) o.cid = String(cp.id);
+    var cat = cp ? cp.categoria : categoriaDeTexto(o.n); if (cat) o.cat = categoriaEnLista(categoriasDePedido(), cat) || cat;
+    return o;
+  };
+  if (partes.length <= 1) {
+    var o = unir({ n: prod || 'Producto', q: Math.max(1, Number(pd.cantidad) || 1) });
+    if (Number(pd.total) > 0 && pd.total % o.q === 0) o.pu = pd.total / o.q;
+    if (pd.detalles) o.det = pd.detalles;
+    if (pd.impresora) o.imp = pd.impresora;
+    if (Number(pd.horas) > 0) o.h = Number(pd.horas);
+    if (Number(pd.gramos) > 0) o.g = Number(pd.gramos);
+    return [o];
+  }
+  var detalles = String(pd.detalles || '').split(' | '), usados = {};
+  partes.forEach(function (seg) {
+    var m = /^(.*?)(?:\s+x(\d+))?$/.exec(seg.trim());
+    res.push(unir({ n: m[1].trim(), q: m[2] ? parseInt(m[2], 10) : 1 }));
+  });
+  detalles.forEach(function (d, i) {
+    var j = d.indexOf(': '), nom = j > 0 ? d.slice(0, j) : '', hallada = null;
+    res.forEach(function (o) { if (!hallada && nom && normTxt(o.n) === normTxt(nom)) hallada = o; });
+    if (hallada) { hallada.det = (hallada.det ? hallada.det + ' | ' : '') + d.slice(j + 2); usados[i] = 1; }
+  });
+  var sobran = detalles.filter(function (d, i) { return d && !usados[i]; }).join(' | ');
+  if (sobran) res[0].det = (res[0].det ? res[0].det + ' | ' : '') + sobran;
+  if (conImpresion) {
+    var x = { n: TXT_EXTRA, q: 1, x: 1 };
+    if (pd.impresora) x.imp = pd.impresora;
+    if (Number(pd.horas) > 0) x.h = Number(pd.horas);
+    if (Number(pd.gramos) > 0) x.g = Number(pd.gramos);
+    res.push(x);
+  }
+  return res;
 }
 
 /* 40-mensaje.js */
@@ -1842,8 +2357,11 @@ function mensajeCliente(p) {
   var debe = typeof p.debe === 'number' ? p.debe : Math.max(0, (p.total || 0) - (p.pago || 0));
   var l = ['Hola ' + nombre + ', te escribe Yi Shu Studio. Tu pedido quedó registrado:', ''];
   if (p.id) l.push('Pedido: ' + p.id);
-  var prods = String(p.producto || '').split(' + ');
-  if (prods.length > 1) { l.push('Productos:'); prods.forEach(function (x) { l.push('- ' + x); }); }
+  var prods = String(p.producto || '').split(' + '), con = (p.lineas || []).filter(function (x) { return !x.x; });
+  if (con.length > 1) {
+    l.push('Productos:');
+    con.forEach(function (x) { l.push('- ' + x.n + (x.q > 1 ? ' x' + x.q : '') + (x.pu > 0 ? ': ' + dinero(x.pu * (x.q || 1)) : '')); });
+  } else if (prods.length > 1) { l.push('Productos:'); prods.forEach(function (x) { l.push('- ' + x); }); }
   else l.push('Producto: ' + p.producto + (p.cantidad > 1 ? ' x' + p.cantidad : ''));
   l.push('Valor total: ' + dinero(p.total));
   if (p.pago > 0) l.push('Pagado: ' + dinero(p.pago));
@@ -1894,7 +2412,7 @@ function mostrarGuardado(p, info) {
 
 function onGuardar(ev) {
   ev.preventDefault();
-  var items = leerItems(), d = leerFormularioCompleto(items), errs = validar(d, items);
+  var items = leerLineas('c-'), d = leerFormularioCompleto(items), errs = validar(d, items);
   mostrarErrores(errs);
   if (errs.length) return;
   var btn = $('#btn-guardar');
@@ -1984,6 +2502,19 @@ function textoImpresion(p) {
   if (typeof p.gramos === 'number') t.push(numTxt(p.gramos) + ' g');
   return t.join(' · ');
 }
+/* Con varios productos se ve cuánto vale y cuánto cuesta imprimir cada uno */
+function filaProductos(p) {
+  var ls = p.lineas || [];
+  if (ls.length < 2) return '';
+  var items = ls.map(function (l) {
+    var pre = l.x ? '' : (l.pu > 0 ? dinero(l.pu * (l.q || 1)) : 'sin precio');
+    var costo = typeof l.k === 'number' && l.k > 0 ? 'costo ' + dinero(l.k) : '';
+    var imp = [l.imp, l.h > 0 ? numTxt(l.h) + ' h' : '', l.g > 0 ? numTxt(l.g) + ' g' : ''].filter(Boolean).join(' · ');
+    var der = [pre, costo].filter(Boolean).join(' · ');
+    return '<span class="lin"><span class="lin-n">' + esc(l.n) + (l.q > 1 && !l.x ? ' × ' + l.q : '') + (imp ? '<small>' + esc(imp) + '</small>' : '') + '</span><span class="lin-v">' + esc(der) + '</span></span>';
+  }).join('');
+  return '<div class="fila"><b>Productos</b><span class="lin-lista">' + items + '</span></div>';
+}
 function tarjeta(p) {
   var cu = cuandoEntrega(p);
   var pago = (p.debe || 0) > 0
@@ -1998,7 +2529,7 @@ function tarjeta(p) {
     var g = (p.total || 0) - p.costoTotal;
     ganancia = '<div class="fila"><b>Ganancia</b><span>' + (g >= 0 ? dinero(g) + ' (' + Math.round(g * 100 / (p.total || 1)) + '%)' : 'Pérdida de ' + dinero(-g)) + ' · costo ' + dinero(p.costoTotal) + '</span></div>';
   }
-  var filas =
+  var filas = filaProductos(p) +
     '<div class="fila"><b>Entrega</b><span>' + (p.entregaFecha ? esc(fechaCorta(p.entregaFecha)) + ' · ' : '') + '<span class="badge ' + cu.clase + '">' + esc(cu.txt) + '</span></span></div>' +
     '<div class="fila"><b>Cómo</b><span>' + entrega + '</span></div>' +
     '<div class="fila"><b>Pago</b><span>' + dinero(p.pago) + ' de ' + dinero(p.total) + ' ' + pago + (p.metodoPago ? ' · ' + esc(p.metodoPago) : '') + '</span></div>' +
@@ -2079,23 +2610,30 @@ function onPago(ev) {
 }
 
 /* Editar pedido (completo en la versión 3; en la versión anterior solo fechas, estado y entrega) */
-var CAMPOS_SOLO_V3 = ['ed-cliente', 'ed-contacto', 'ed-canal', 'ed-producto', 'ed-cantidad', 'ed-detalles', 'ed-total'];
+var CAMPOS_SOLO_V3 = ['ed-cliente', 'ed-contacto', 'ed-canal', 'ed-total'];
+function snapshotLineas(p) { return JSON.stringify(leerLineas(p).map(lineaParaApi)); }
 function abrirEditar(id) {
   var p = buscarPedido(id); if (!p) return;
   var f = $('#form-editar'); f.dataset.id = id;
+  var v3 = esV3();
   $('#ed-sub').textContent = p.id + ' · registrado ' + (p.registrado ? textoDeIso(p.registrado.slice(0, 10)) : '');
   $('#ed-cliente').value = p.cliente || ''; $('#ed-contacto').value = p.contacto || ''; $('#ed-canal').value = p.canal || '';
   ponerFecha('ed-fecha', p.fecha);
-  $('#ed-producto').value = p.producto || ''; $('#ed-cantidad').value = p.cantidad || 1; $('#ed-detalles').value = p.detalles || '';
-  ponerDinero($('#ed-total'), p.total);
+  /* Productos: el total se queda como está (marcado como escrito a mano) hasta confirmar que coincide con la suma */
+  var tot = $('#ed-total'); ponerDinero(tot, p.total); tot.dataset.tocado = '1';
+  ponerLineas('ed-c-', lineasDePedido(p));
+  var suma = sumaDeLineas(leerLineas('ed-c-'));
+  if (suma > 0 && suma === p.total) delete tot.dataset.tocado;
+  f.dataset.lineas = snapshotLineas('ed-c-');
+  $('#ed-prod-ro-txt').textContent = textoProducto(p) + (p.detalles ? ' · ' + p.detalles : '');
+  $('#ed-prods').hidden = !v3; $('#ed-prod-ro').hidden = v3;
   $('#ed-pago-nota').textContent = 'Ya pagó ' + dinero(p.pago) + (p.debe > 0 ? ' y debe ' + dinero(p.debe) : ' (pagado completo)') + '. Para sumar un pago usa el botón Registrar pago.';
   $('#ed-estado').innerHTML = ESTADOS.map(function (e) { return '<option' + (e === p.estado ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join('');
   ponerFecha('ed-entregaFecha', p.entregaFecha);
   $$('input[name="ed-tipo"]').forEach(function (r) { r.checked = r.value === p.entregaTipo; });
   $('#ed-via').value = p.entregaVia || ''; $('#ed-direccion').value = p.direccion || ''; $('#ed-notas').value = p.notas || '';
   ponerCostos('ed-c-', p);
-  pintarResumenCostos('ed-c-', p.total);
-  var v3 = esV3();
+  actualizarOrden('ed-c-');
   CAMPOS_SOLO_V3.forEach(function (x) { $('#' + x).disabled = !v3; });
   $('#bloque-costos-editar').hidden = !v3;
   $('#ed-v2-nota').hidden = v3;
@@ -2110,7 +2648,7 @@ function distinto(a, b) {
 }
 function onEditar(ev) {
   ev.preventDefault();
-  var id = $('#form-editar').dataset.id, p = buscarPedido(id); if (!p) return;
+  var f = $('#form-editar'), id = f.dataset.id, p = buscarPedido(id); if (!p) return;
   var msgFecha = 'Escribe la fecha como día/mes/año, por ejemplo 21/10/2026.';
   var t = function (x) { return $('#ed-' + x).value.trim(); };
   var errs = [];
@@ -2119,26 +2657,34 @@ function onEditar(ev) {
   if (et && !ne) errs.push('Fecha de entrega: ' + msgFecha);
   var antesE = String(p.entregaFecha || '').slice(0, 10);
   if (!et && antesE) errs.push('La fecha de entrega no se puede dejar vacía. Escríbela o déjala como estaba.');
-  var v3 = esV3();
-  var total = soloNumero($('#ed-total').value), cant = parseInt($('#ed-cantidad').value, 10);
+  var v3 = esV3(), ls = v3 ? leerLineas('ed-c-') : [], erroresLineas = [];
+  var total = soloNumero($('#ed-total').value), comp = null;
   if (v3) {
     if (!t('cliente')) errs.push('El nombre del cliente no puede quedar vacío.');
-    if (!t('producto')) errs.push('El producto no puede quedar vacío.');
-    if (!(cant >= 1)) errs.push('La cantidad debe ser al menos 1.');
+    erroresLineas = validarLineas(ls);
+    erroresLineas.forEach(function (x) { errs.push(x.msg); });
     if (!total) errs.push('El valor total debe ser mayor que cero.');
     else if (total < (p.pago || 0)) errs.push('El total no puede ser menor a lo que ya pagó (' + dinero(p.pago) + ').');
-    if (!decimalOk($('#ed-c-horas').value)) errs.push('Horas de impresión: escribe solo el número, por ejemplo 3,5.');
-    if (!decimalOk($('#ed-c-gramos').value)) errs.push('Gramos de filamento: escribe solo el número, por ejemplo 120.');
+    comp = componerProductos(ls);
+    if (comp.producto.length > (esV6() ? 300 : 160) || comp.detalles.length > 600) errs.push('Son demasiados productos o detalles para un solo pedido. Divídelo en dos.');
   }
-  var tipo = (document.querySelector('input[name="ed-tipo"]:checked') || {}).value || p.entregaTipo;
-  var nuevo = { fecha: nf, entregaFecha: ne, estado: $('#ed-estado').value, entregaTipo: tipo, entregaVia: t('via'), direccion: t('direccion'), notas: t('notas') };
-  if (v3) {
-    Object.assign(nuevo, { cliente: t('cliente'), contacto: t('contacto'), canal: t('canal'), producto: t('producto'), cantidad: cant, detalles: t('detalles'), total: total });
-    var c = leerCostos('ed-c-');
-    Object.keys(c).forEach(function (k) { nuevo[k] = c[k]; });
-  }
+  mostrarErrores(erroresLineas);
   $('#ed-err').textContent = errs.join('\n');
   if (errs.length) return;
+  var tipo = (document.querySelector('input[name="ed-tipo"]:checked') || {}).value || p.entregaTipo;
+  var nuevo = { fecha: nf, entregaFecha: ne, estado: $('#ed-estado').value, entregaTipo: tipo, entregaVia: t('via'), direccion: t('direccion'), notas: t('notas') };
+  var lineasNuevas = null;
+  if (v3) {
+    Object.assign(nuevo, { cliente: t('cliente'), contacto: t('contacto'), canal: t('canal'), total: total });
+    var c = leerCostos('ed-c-');
+    Object.keys(c).forEach(function (k) { nuevo[k] = c[k]; });
+    /* Si no tocaste los productos no se cambia nada de lo que sale de ellos: nombre, detalles, horas, gramos ni el detalle por producto */
+    if (JSON.stringify(ls.map(lineaParaApi)) !== f.dataset.lineas) {
+      var co = costosDePedido('ed-c-', ls);
+      Object.assign(nuevo, { producto: comp.producto, cantidad: comp.cantidad, detalles: comp.detalles, impresora: co.impresora, horas: co.horas, gramos: co.gramos, otros: co.otros });
+      if (co.lineas) lineasNuevas = co.lineas;
+    }
+  }
   var cambios = {};
   ['fecha', 'cliente', 'contacto', 'canal', 'producto', 'cantidad', 'detalles', 'total', 'estado', 'entregaFecha', 'entregaTipo', 'entregaVia', 'direccion', 'notas',
     'impresora', 'horas', 'gramos', 'empaque', 'envioNegocio', 'otros'].forEach(function (k) {
@@ -2147,6 +2693,7 @@ function onEditar(ev) {
     if (k === 'fecha' || k === 'entregaFecha') antes = String(antes).slice(0, 10);
     if (distinto(nuevo[k], antes)) cambios[k] = nuevo[k];
   });
+  if (lineasNuevas) cambios.lineas = lineasNuevas;
   if (!Object.keys(cambios).length) { cerrar($('#dlg-editar')); toast('No cambiaste nada.'); return; }
   var btn = $('#ed-ok'); btn.disabled = true;
   api('actualizar', { id: id, cambios: cambios }).then(function (r) {
@@ -2180,8 +2727,6 @@ function ligarAcciones(sel) { $(sel).addEventListener('click', onListaClick); $(
 /* Fichas de costo: lo que lleva UNA unidad de cada producto (horas, gramos, impresora y componentes).
    Se guardan una vez y se usan en cada pedido, así no hay que volver a calcular lo mismo.
    Nada de esto inventa números: una ficha nueva arranca vacía y los precios salen de Ajustes. */
-
-var TOTAL_FN = {};                              // prefijo del bloque de costos -> función que da el total del pedido
 
 /* ---------- Lectura y cálculo ---------- */
 function buscarFicha(id) { return S.fichas.filter(function (f) { return f.id === id; })[0] || null; }
@@ -2232,7 +2777,7 @@ function redondear(n, d) { var k = Math.pow(10, d); return Math.round((Number(n)
 function limpiarCategoriaCatalogo(t) { return String(t || '').replace(/\s*\(\+18\)\s*/, '').trim(); }
 function cargarCatalogo(forzar) {
   var c = S.catalogo;
-  if (!forzar && c.productos && c.productos.length && Date.now() - (c.ts || 0) < 86400000) { pintarDatalistFichas(); return Promise.resolve(); }
+  if (!forzar && c.v === 2 && c.productos && c.productos.length && Date.now() - (c.ts || 0) < 86400000) { pintarDatalistFichas(); return Promise.resolve(); }
   if (typeof fetch === 'undefined') return Promise.resolve();
   return fetch(CATALOGO_URL, { cache: 'no-cache' }).then(function (r) {
     if (!r.ok) throw new Error('http');
@@ -2241,12 +2786,16 @@ function cargarCatalogo(forzar) {
     var lista = [];
     (d.sections || []).forEach(function (s) {
       (s.products || []).forEach(function (p) {
-        if (p && p.name) lista.push({ id: p.id, nombre: String(p.name), categoria: limpiarCategoriaCatalogo(s.label), precio: String(p.price || '') });
+        if (!p || !p.name) return;
+        var ops = (p.priceOptions || []).filter(function (o) { return o && o.label && Number(o.value) > 0; })
+          .map(function (o) { return { label: String(o.label), valor: Number(o.value) }; });
+        lista.push({ id: p.id, nombre: String(p.name), categoria: limpiarCategoriaCatalogo(s.label), precio: String(p.price || ''),
+          precioNum: Number(p.priceValue) > 0 ? Number(p.priceValue) : 0, opciones: ops });
       });
     });
-    if (lista.length) { S.catalogo = { ts: Date.now(), productos: lista }; guardar(LS.catalogo, S.catalogo); }
+    if (lista.length) { S.catalogo = { v: 2, ts: Date.now(), productos: lista }; guardar(LS.catalogo, S.catalogo); }
   }).catch(function () { /* sin conexión: se queda la última lista guardada */ }).then(function () {
-    pintarDatalistFichas();
+    pintarDatalistFichas(); repoblarItems();
     if (S.vista === 'ajustes') pintarFichas();
   });
 }
@@ -2263,35 +2812,7 @@ function pintarDatalistFichas() {
   if (dp) dp.innerHTML = (S.listas.productos || []).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
 }
 
-/* ---------- Dentro de un pedido (nuevo y editar): filas de fichas ---------- */
-function opcionesFichas(sel) {
-  var previo = sel.value;
-  var fs = S.fichas.slice().sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre), 'es'); });
-  sel.innerHTML = '<option value="">Elige una ficha</option>' + fs.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc(f.nombre) + '</option>'; }).join('');
-  if (previo && buscarFicha(previo)) sel.value = previo;
-}
-function agregarFilaFicha(p, fichaId, cant) {
-  var fila = document.createElement('div'); fila.className = 'ficha-fila';
-  fila.innerHTML = '<select class="ff-sel" aria-label="Ficha de producto"></select>' +
-    '<label class="ff-cant-l"><span>×</span><input class="ff-cant" type="number" min="1" max="999" step="1" value="' + (cant || 1) + '" inputmode="numeric" aria-label="Cuántas unidades"></label>' +
-    '<button type="button" class="btn small ghost ff-quitar" aria-label="Quitar esta ficha">Quitar</button>';
-  $('#' + p + 'fichas').appendChild(fila);
-  var sel = $('.ff-sel', fila); opcionesFichas(sel); if (fichaId) sel.value = fichaId;
-  return fila;
-}
-function textoAyudaFichas(p) {
-  var h = $('#' + p + 'ficha-hint'); if (!h || $$('#' + p + 'fichas .ficha-fila').length) return;
-  h.textContent = S.fichas.length
-    ? 'Elige una ficha y se llenan solas las horas, los gramos y los componentes. Después puedes cambiar los números.'
-    : 'Todavía no tienes fichas. Crea la primera con "Guardar estos números como ficha" o en Ajustes.';
-}
-function pintarBloqueFichas(p) {
-  var box = $('#' + p + 'fichas-box'); if (!box) return;
-  box.hidden = !esV4();
-  $$('#' + p + 'fichas .ff-sel').forEach(opcionesFichas);
-  textoAyudaFichas(p);
-}
-function pintarBloquesFichas() { pintarBloqueFichas('c-'); pintarBloqueFichas('ed-c-'); }
+/* ---------- Dentro de un pedido: las fichas se eligen en cada producto (ver 32-lineas.js) ---------- */
 
 /* Un campo que llena la ficha recuerda cuánto puso ella (data-auto). Si después se cambia de ficha, lo que escribiste
    a mano encima se conserva. Si todavía ninguna ficha lo había llenado y no hay nada que poner, el campo no se toca. */
@@ -2304,53 +2825,6 @@ function ponerAuto(el, nuevo, esDinero) {
   el.dataset.auto = String(nuevo);
   if (esDinero) ponerDinero(el, Math.round(total)); else el.value = total > 0 ? numTxt(total) : '';
 }
-function reiniciarFichasEnCostos(p) {
-  var cont = $('#' + p + 'fichas'); if (cont) cont.innerHTML = '';
-  ['horas', 'gramos', 'otros', 'impresora'].forEach(function (k) { var el = $('#' + p + k); if (el) delete el.dataset.auto; });
-  textoAyudaFichas(p);
-}
-function aplicarFichas(p) {
-  var filas = $$('#' + p + 'fichas .ficha-fila'), tot = { horas: 0, gramos: 0, otros: 0 }, porImp = {}, notas = [], usadas = 0;
-  filas.forEach(function (fi) {
-    var f = buscarFicha($('.ff-sel', fi).value); if (!f) return;
-    var q = Math.max(1, parseInt($('.ff-cant', fi).value, 10) || 1);
-    var h = (Number(f.horas) || 0) * q, cc = costoComponentes(f);
-    usadas++;
-    tot.horas += h; tot.gramos += (Number(f.gramos) || 0) * q; tot.otros += cc.total * q;
-    if (f.impresora) porImp[f.impresora] = (porImp[f.impresora] || 0) + h;
-    if (!(Number(f.horas) > 0) && !(Number(f.gramos) > 0)) notas.push('La ficha "' + f.nombre + '" todavía no tiene horas ni gramos.');
-    cc.faltan.forEach(function (n) { notas.push('"' + n + '" ya no está en tu lista de componentes y no se sumó.'); });
-  });
-  ponerAuto($('#' + p + 'horas'), redondear(tot.horas, 2), false);
-  ponerAuto($('#' + p + 'gramos'), redondear(tot.gramos, 1), false);
-  ponerAuto($('#' + p + 'otros'), Math.round(tot.otros), true);
-  var impEl = $('#' + p + 'impresora'), nombres = Object.keys(porImp);
-  if (nombres.length) {
-    var mejor = nombres.sort(function (a, b) { return porImp[b] - porImp[a]; })[0];
-    if (impEl.value === '' || impEl.value === (impEl.dataset.auto || '')) { pintarImpresoras(p, mejor); impEl.dataset.auto = mejor; }
-    if (nombres.length > 1) notas.push('Las fichas usan impresoras distintas (' + nombres.join(' y ') + '). Dejé ' + impEl.value + ': revisa que sea la correcta.');
-  } else if (impEl.dataset.auto && impEl.value === impEl.dataset.auto) { impEl.value = ''; impEl.dataset.auto = ''; }
-  var h = $('#' + p + 'ficha-hint');
-  if (usadas) {
-    h.textContent = 'Con las fichas: ' + numTxt(redondear(tot.horas, 2)) + ' h, ' + numTxt(redondear(tot.gramos, 1)) + ' g' +
-      (tot.otros > 0 ? ' y componentes por ' + dinero(tot.otros) + ' (van en "Otros costos")' : '') + '. Puedes cambiar los números.' + (notas.length ? ' ' + notas.join(' ') : '');
-  } else textoAyudaFichas(p);
-  var tf = TOTAL_FN[p]; pintarResumenCostos(p, tf ? tf() : 0);
-}
-function ligarFichasEnCostos(p) {
-  $('#' + p + 'ficha-add').addEventListener('click', function () {
-    var fila = agregarFilaFicha(p); $('.ff-sel', fila).focus();
-  });
-  var cont = $('#' + p + 'fichas');
-  cont.addEventListener('change', function (ev) { if (ev.target.matches('.ff-sel, .ff-cant')) aplicarFichas(p); });
-  cont.addEventListener('input', function (ev) { if (ev.target.matches('.ff-cant')) aplicarFichas(p); });
-  cont.addEventListener('click', function (ev) {
-    var b = ev.target.closest('.ff-quitar'); if (!b) return;
-    b.closest('.ficha-fila').remove(); aplicarFichas(p);
-  });
-  $('#' + p + 'ficha-guardar').addEventListener('click', function () { guardarNumerosComoFicha(p); });
-}
-
 /* Convierte lo que hay escrito en un pedido en la base de una ficha (dividido entre las unidades del pedido) */
 function categoriaDeProducto(texto) {
   var m = /^(.*?)\s*\(/.exec(String(texto || '')), cat = (m ? m[1] : String(texto || '')).trim();
@@ -2361,35 +2835,8 @@ function baseFicha(nombre, categoria, impresora, horasTotal, gramosTotal, unidad
   return { nombre: nombre, categoria: categoria, impresora: impresora || '',
     horas: horasTotal > 0 ? redondear(horasTotal / u, 2) : '', gramos: gramosTotal > 0 ? redondear(gramosTotal / u, 1) : '', unidades: u };
 }
-function guardarNumerosComoFicha(p) {
-  var c = leerCostos(p), base;
-  if (!(Number(c.horas) > 0) && !(Number(c.gramos) > 0)) { toast('Primero escribe las horas o los gramos de la impresión.', 'error'); return; }
-  if (p === 'c-') {
-    var items = leerItems(), uno = items.length === 1;
-    base = baseFicha(uno ? items[0].nombre : '', uno && items[0].cat !== OTRO ? items[0].cat : '', c.impresora, Number(c.horas) || 0, Number(c.gramos) || 0, uno ? items[0].cantidad : 1);
-    base.nota = uno ? '' : 'Este pedido tiene varios productos: pon el nombre del producto y revisa las horas y los gramos de una sola unidad.';
-  } else {
-    var prod = $('#ed-producto').value.trim(), solo = prod && prod.indexOf(' + ') < 0, cant = parseInt($('#ed-cantidad').value, 10) || 1;
-    base = baseFicha(solo ? prod : '', solo ? categoriaDeProducto(prod) : '', c.impresora, Number(c.horas) || 0, Number(c.gramos) || 0, solo ? cant : 1);
-    base.nota = solo ? '' : 'Este pedido tiene varios productos: pon el nombre del producto y revisa las horas y los gramos de una sola unidad.';
-  }
-  abrirFicha(base);
-}
-
-/* Al guardar un pedido de un solo producto con horas o gramos que no tiene ficha, se ofrece guardarla */
-function sugerirFicha(d, items) {
-  if (!esV4() || items.length !== 1 || $$('#c-fichas .ficha-fila').length) return null;
-  var h = Number(d.horas) || 0, g = Number(d.gramos) || 0;
-  if (!(h > 0) && !(g > 0)) return null;
-  var nombre = items[0].nombre; if (!nombre || fichaPorNombre(nombre)) return null;
-  var cp = productoCatalogoPorNombre(nombre);
-  var b = baseFicha(nombre, items[0].cat !== OTRO ? items[0].cat : (cp ? cp.categoria : ''), d.impresora, h, g, items[0].cantidad);
-  if (cp) b.catalogoId = cp.id;
-  return b;
-}
-
 /* ---------- Diálogo de ficha ---------- */
-var FICHA = { id: '', catalogoId: '' };
+var FICHA = { id: '', catalogoId: '', alGuardar: null };
 function opcionesComponentes(sel, actual) {
   var nombres = (S.config.componentes || []).map(function (c) { return c.nombre; });
   if (actual && nombres.indexOf(actual) < 0) nombres.push(actual);
@@ -2438,7 +2885,7 @@ function pintarResumenFicha() {
 function abrirFicha(datos) {
   datos = datos || {};
   var f = datos.id ? buscarFicha(datos.id) : null;
-  FICHA = { id: f ? f.id : '', catalogoId: datos.catalogoId || (f ? f.catalogoId : '') || '' };
+  FICHA = { id: f ? f.id : '', catalogoId: datos.catalogoId || (f ? f.catalogoId : '') || '', alGuardar: datos.alGuardar || null };
   $('#ficha-titulo').textContent = f ? 'Editar ficha' : 'Nueva ficha';
   var sub = $('#ficha-sub'); sub.textContent = '';
   if (!f && datos.unidades > 1) sub.textContent = 'Dividí los números entre las ' + datos.unidades + ' unidades del pedido. Una ficha guarda lo de UNA unidad.';
@@ -2484,10 +2931,11 @@ function onFicha(ev) {
     if (!decimalOk(c.crudo) || !(decimalDe(c.crudo) > 0)) msgs.push('Cantidad de "' + c.nombre + '": escribe un número mayor que cero.');
   });
   err.textContent = msgs.join('\n'); if (msgs.length) return;
-  var btn = $('#f-ok'); btn.disabled = true;
+  var btn = $('#f-ok'), alGuardar = FICHA.alGuardar; btn.disabled = true;
   api('ficha_guardar', { ficha: f }).then(function (r) {
     upsertFicha(r.ficha); cerrar($('#dlg-ficha')); toast('Ficha "' + r.ficha.nombre + '" guardada.');
     pintarBloquesFichas(); renderTodo(); if (S.vista === 'ajustes') pintarFichas();
+    if (alGuardar) alGuardar(r.ficha);
   }, function (e) {
     err.textContent = scriptViejo(e) ? 'Tu hoja todavía tiene una versión anterior del script y no guarda fichas. Actualízalo (Ajustes > Cómo actualizar el script).' : e.message;
   }).then(function () { btn.disabled = false; });
@@ -2828,7 +3276,7 @@ var REDONDEOS = [[0, 'Sin redondear'], [100, 'A los $100'], [500, 'A los $500'],
 /* Hay dos calculadoras con la misma lógica: la del Inicio ('ci-') y el cuadro que se abre desde un pedido ('pr-'),
    que además puede dejar el precio en la casilla "Valor total". Cada una tiene su prefijo y el de sus porcentajes. */
 var CALC_Q = { 'pr-': 'pq-', 'ci-': 'cq-' };
-var PR = { 'pr-': { destino: '' }, 'ci-': { destino: '' } };
+var PR = { 'pr-': { destino: '', alUsar: null }, 'ci-': { destino: '', alUsar: null } };
 
 function esV5() { return S.version >= 5; }
 
@@ -2882,7 +3330,9 @@ function precioDeFicha(f) { return calcularPrecio(entradaDeFicha(f, 1), preciosG
 function precioCatalogo(f) {
   var cp = f && f.catalogoId ? productoCatalogoPorId(f.catalogoId) : null;
   if (!cp) cp = f ? productoCatalogoPorNombre(f.nombre) : null;
-  if (!cp || !/^\$?\s*[\d.]+$/.test(String(cp.precio || '').trim())) return 0;
+  if (!cp) return 0;
+  if (cp.precioNum > 0) return cp.precioNum;
+  if (!/^\$?\s*[\d.]+$/.test(String(cp.precio || '').trim())) return 0;
   return soloNumero(cp.precio);
 }
 
@@ -3023,7 +3473,7 @@ function recalcularPrecio(p) {
   var det = $('#' + p + 'desglose'), nota = $('#' + p + 'nota'), usar = $('#' + p + 'usar');
   var pr = leerParamsPrecio(q), err = errorParamsPrecio(q, pr);
   var e = entradaDeCalculadora(p), r = calcularPrecio(e, pr), cant = Math.max(1, parseInt($('#' + p + 'cant').value, 10) || 1);
-  if (usar) { usar.hidden = !PR[p].destino; usar.disabled = true; }
+  if (usar) { usar.hidden = !(PR[p].destino || PR[p].alUsar); usar.disabled = true; }
   if (err) { box.setAttribute('data-estado', 'vacio'); $('.v', box).textContent = '—'; det.innerHTML = ''; nota.textContent = err; return; }
   if (r.error) { box.setAttribute('data-estado', 'vacio'); $('.v', box).textContent = '—'; det.innerHTML = ''; nota.textContent = r.error; return; }
   box.setAttribute('data-estado', 'pagado'); $('.v', box).textContent = dinero(r.precio);
@@ -3055,7 +3505,7 @@ function recalcularPrecio(p) {
 function abrirPrecio(o) {
   o = o || {};
   var p = 'pr-', q = 'pq-';
-  PR[p] = { destino: o.destino || '' };
+  PR[p] = { destino: o.destino || '', alUsar: o.alUsar || null };
   opcionesFichasPrecio(p);
   $('#pr-ficha').value = o.fichaId && buscarFicha(o.fichaId) ? o.fichaId : '';
   $('#pr-cant').value = String(Math.max(1, parseInt(o.cant, 10) || 1));
@@ -3068,27 +3518,19 @@ function abrirPrecio(o) {
   if ($('#pr-ficha').value && !(o.datos)) llenarDesdeFicha(p);
   ponerParamsPrecio(q, preciosGuardados());
   $('#pr-params').open = false;
-  $('#pr-usar').hidden = !PR[p].destino;
+  $('#pr-usar').hidden = !(PR[p].destino || PR[p].alUsar);
+  $('#pr-usar').textContent = PR[p].alUsar ? 'Usar como precio del producto' : 'Usar como valor total';
   recalcularPrecio(p);
   abrir($('#dlg-precio'));
 }
 
-/* Desde "Nuevo pedido" o "Editar": parte de los números que ya hay escritos en el bloque de costos */
-function abrirPrecioDesdePedido(p) {
-  var c = leerCostos(p), minutos = 0, cant = 1;
-  $$('#' + p + 'fichas .ficha-fila').forEach(function (fila) {
-    var f = buscarFicha($('.ff-sel', fila).value), n = Math.max(1, parseInt($('.ff-cant', fila).value, 10) || 1);
-    if (f) { minutos += (Number(f.minutos) || 0) * n; }
-  });
-  if (p === 'c-') { cant = leerItems().reduce(function (s, it) { return s + it.cantidad; }, 0) || 1; }
-  else { cant = parseInt($('#ed-cantidad').value, 10) || 1; }
-  abrirPrecio({ destino: p === 'c-' ? 'total' : 'ed-total', cant: cant,
-    datos: { impresora: c.impresora, horas: Number(c.horas) || 0, gramos: Number(c.gramos) || 0, otros: Number(c.otros) || 0, minutos: minutos,
-      empaque: Number(c.empaque) || 0, envio: Number(c.envioNegocio) || 0 } });
-}
 function usarPrecioComoTotal() {
   var p = 'pr-', pr = leerParamsPrecio(CALC_Q[p]), r = calcularPrecio(entradaDeCalculadora(p), pr);
   if (!(r.precio > 0)) return;
+  if (PR[p].alUsar) {
+    var msg = PR[p].alUsar(r.precio, Math.max(1, parseInt($('#pr-cant').value, 10) || 1));
+    cerrar($('#dlg-precio')); toast(msg); return;
+  }
   var el = $('#' + PR[p].destino); if (!el) return;
   ponerDinero(el, r.precio);
   try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
@@ -3153,8 +3595,6 @@ function ligarPrecios() {
   $('#pr-usar').addEventListener('click', usarPrecioComoTotal);
   $('#pa-guardar').addEventListener('click', function () { guardarPreciosDe('pa-', this); });
   $('#pa-abrir').addEventListener('click', function () { irACalculadora({}); });
-  $('#btn-precio-nuevo').addEventListener('click', function () { abrirPrecioDesdePedido('c-'); });
-  $('#btn-precio-editar').addEventListener('click', function () { abrirPrecioDesdePedido('ed-c-'); });
   $('#ci-limpiar').addEventListener('click', limpiarCalcInicio);
   $('#ci-completar').addEventListener('click', function () { irA('ajustes'); var c = $('#cos-gramo'); if (c) c.scrollIntoView({ block: 'center' }); });
   $('#fichas-lista').addEventListener('click', function (ev) {
@@ -3301,12 +3741,21 @@ function tarjetaProd(p) {
   return '<article class="pedido" data-prod-id="' + esc(p.id) + '"><div class="pedido-top"><div><p class="id">' + esc(p.id) + ' · ' + esc(fechaCorta(p.entregaFecha) || 'sin fecha') + ' · <span class="badge ' + cu.clase + '">' + esc(cu.txt) + '</span></p>' +
     '<h3>' + esc(p.cliente) + '</h3><p class="prod">' + esc(textoProducto(p)) + '</p></div><div class="badges">' + badgeEstado(p) + '</div></div>' +
     (p.detalles ? '<p class="hint">' + esc(p.detalles) + '</p>' : '') +
+    (p.lineas && p.lineas.length ? htmlLineasProd(p) :
     '<div class="prod-campos">' +
       '<div class="field"><label>Impresora<select data-prod="impresora"' + dis + '>' + opts + '</select></label></div>' +
       '<div class="field"><label>Horas<input data-prod="horas" type="text" inputmode="decimal" placeholder="Ej: 3,5" value="' + (typeof p.horas === 'number' ? esc(numTxt(p.horas)) : '') + '"' + dis + '></label></div>' +
       '<div class="field"><label>Gramos<input data-prod="gramos" type="text" inputmode="decimal" placeholder="Ej: 120" value="' + (typeof p.gramos === 'number' ? esc(numTxt(p.gramos)) : '') + '"' + dis + '></label></div>' +
-    '</div>' + htmlFichaProd(p) +
+    '</div>' + htmlFichaProd(p)) +
     '<div class="acciones">' + boton + '<button class="btn small ghost" type="button" data-accion="editar" data-id="' + esc(p.id) + '">Editar</button></div></article>';
+}
+/* Pedidos con el detalle por producto: la impresión de cada uno se ve aquí y se cambia en "Editar" */
+function htmlLineasProd(p) {
+  var filas = p.lineas.map(function (l) {
+    var d = [l.imp || 'sin impresora', l.h > 0 ? numTxt(l.h) + ' h' : 'sin horas', l.g > 0 ? numTxt(l.g) + ' g' : 'sin gramos'];
+    return '<div class="lin-prod"><b>' + esc(l.n) + (l.q > 1 && !l.x ? ' × ' + l.q : '') + '</b><span>' + esc(d.join(' · ')) + '</span></div>';
+  }).join('');
+  return '<div class="prod-lineas">' + filas + '<p class="hint">Las horas y los gramos reales de cada producto se cambian en "Editar".</p></div>';
 }
 /* Fichas dentro de la cola: llenar impresora, horas y gramos con un toque, y guardar lo nuevo como ficha */
 function unidadesDe(p) { return String(p.producto || '').indexOf(' + ') >= 0 ? 1 : Math.max(1, Number(p.cantidad) || 1); }
@@ -3488,7 +3937,16 @@ function agrupar(lista, clave, valor) {
 }
 function unidadesPorCategoria(pedidos) {
   var acc = {};
+  var sumar = function (nombre, cant) {
+    if (!nombre) return;
+    var k = nombre.toLowerCase();
+    if (!acc[k]) acc[k] = { nombre: nombre, valor: 0, n: 0 };
+    acc[k].valor += cant; acc[k].n++;
+  };
   pedidos.forEach(function (p) {
+    /* Con el detalle por producto se cuenta por la categoría que se eligió, no por el nombre del producto */
+    var con = (p.lineas || []).filter(function (l) { return !l.x; });
+    if (con.length) { con.forEach(function (l) { sumar(l.cat || String(l.n || '').replace(/\s*\(.*\)\s*$/, '').trim(), l.q || 1); }); return; }
     var partes = String(p.producto || '').split(' + ');
     partes.forEach(function (seg) {
       var m = /^(.*?)(?:\s+x(\d+))?$/.exec(seg.trim());
@@ -3742,7 +4200,8 @@ function mensajeDe(e) {
 /* Conexión */
 function nombreVersion() {
   if (!S.cfg.url || !S.cfg.clave) return 'Aún no hay una hoja conectada en este dispositivo.';
-  if (S.version >= 5) return 'Script de la hoja: versión ' + S.version + '. Está al día, tienes todas las funciones.';
+  if (S.version >= 6) return 'Script de la hoja: versión ' + S.version + '. Está al día, tienes todas las funciones.';
+  if (S.version === 5) return 'Script de la hoja: versión 5. Todo funciona. La versión 6 agrega el precio y el costo de impresión de cada producto dentro de un pedido (mientras tanto el pedido guarda solo un total).';
   if (S.version === 4) return 'Script de la hoja: versión 4. Todo funciona. La versión 5 agrega guardar en la hoja los porcentajes de la calculadora de precio y los minutos de trabajo de cada ficha (mientras tanto se guardan solo en este dispositivo).';
   if (S.version === 3) return 'Script de la hoja: versión 3. Todo lo anterior funciona, pero faltan las fichas de costo, el precio de la luz y los componentes (actualízalo con los pasos de abajo).';
   if (S.version === 2) return 'Script de la hoja: versión anterior. Los pedidos funcionan, pero faltan el calendario de Google, los costos, los gastos y el resumen por correo.';
@@ -3884,7 +4343,7 @@ function guardarCostos() {
   if (esV4()) cambios.luzKwh = decimalDe($('#cos-luz').value);
   return trabajando($('#cos-guardar'), 'Guardando…', function () {
     return api('config_guardar', { config: cambios }).then(function (r) {
-      S.config = Object.assign(clonar(CONFIG_BASE), r.config || {}); guardarDatos(); pintarImpresoras('c-'); pintarImpresoras('ed-c-'); prellenarEmpaque();
+      S.config = Object.assign(clonar(CONFIG_BASE), r.config || {}); guardarDatos(); repoblarItems(); prellenarEmpaque();
       pintarCostosAjustes(); pintarFichas(); toast('Costos guardados. Los pedidos nuevos usan estos precios.');
     });
   }).catch(function (e) { toast(mensajeDe(e), 'error'); });
@@ -4140,23 +4599,18 @@ function iniciar() {
   /* Bloques de costos (los usan "Nuevo pedido" y "Editar") */
   $('#costos-nuevo-cont').innerHTML = htmlCostos('c-');
   $('#costos-editar-cont').innerHTML = htmlCostos('ed-c-');
-  ligarCostos('c-', function () { return soloNumero($('#total').value); });
-  ligarCostos('ed-c-', function () { return soloNumero($('#ed-total').value); });
+  ligarCostos('c-'); ligarCostos('ed-c-');
+  ligarLineas('c-'); ligarLineas('ed-c-');
 
-  pintarListas(); pintarFiltros(); agregarItem(); pintarBloquesFichas();
+  pintarListas(); pintarFiltros(); ponerLineas('c-', null); pintarBloquesFichas();
   ['fecha', 'entregaFecha', 'ed-fecha', 'ed-entregaFecha', 'g-fecha'].forEach(ligarFecha);
   ponerFecha('fecha', hoyISO());
-  ligarDinero($('#total'), function () { actualizarSaldo(); pintarResumenCostos('c-', soloNumero($('#total').value)); });
   ligarDinero($('#pago'), actualizarSaldo); ligarDinero($('#pago-monto'));
-  ligarDinero($('#ed-total'), function () { pintarResumenCostos('ed-c-', soloNumero($('#ed-total').value)); });
   ligarDinero($('#g-monto'));
 
   /* Nuevo pedido */
   $('#form').addEventListener('submit', onGuardar);
   $('#btn-limpiar').addEventListener('click', function () { if (confirm('¿Borrar todo lo que escribiste en este pedido?')) limpiarFormulario(); });
-  $('#items').addEventListener('click', onItemsClick);
-  $('#btn-agregar-item').addEventListener('click', function () { var el = agregarItem(); $('.it-producto', el).focus(); prellenarEmpaque(); });
-  $('#items').addEventListener('input', function (ev) { if (ev.target.matches('.it-cant')) prellenarEmpaque(); });
   $('#pago-todo').addEventListener('click', function () { ponerDinero($('#pago'), soloNumero($('#total').value)); actualizarSaldo(); });
   $('#pago-mitad').addEventListener('click', function () { ponerDinero($('#pago'), Math.round(soloNumero($('#total').value) / 2)); actualizarSaldo(); });
   $('#pago-nada').addEventListener('click', function () { $('#pago').value = ''; actualizarSaldo(); });

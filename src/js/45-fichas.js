@@ -2,8 +2,6 @@
    Se guardan una vez y se usan en cada pedido, así no hay que volver a calcular lo mismo.
    Nada de esto inventa números: una ficha nueva arranca vacía y los precios salen de Ajustes. */
 
-var TOTAL_FN = {};                              // prefijo del bloque de costos -> función que da el total del pedido
-
 /* ---------- Lectura y cálculo ---------- */
 function buscarFicha(id) { return S.fichas.filter(function (f) { return f.id === id; })[0] || null; }
 function fichaPorNombre(nombre) {
@@ -53,7 +51,7 @@ function redondear(n, d) { var k = Math.pow(10, d); return Math.round((Number(n)
 function limpiarCategoriaCatalogo(t) { return String(t || '').replace(/\s*\(\+18\)\s*/, '').trim(); }
 function cargarCatalogo(forzar) {
   var c = S.catalogo;
-  if (!forzar && c.productos && c.productos.length && Date.now() - (c.ts || 0) < 86400000) { pintarDatalistFichas(); return Promise.resolve(); }
+  if (!forzar && c.v === 2 && c.productos && c.productos.length && Date.now() - (c.ts || 0) < 86400000) { pintarDatalistFichas(); return Promise.resolve(); }
   if (typeof fetch === 'undefined') return Promise.resolve();
   return fetch(CATALOGO_URL, { cache: 'no-cache' }).then(function (r) {
     if (!r.ok) throw new Error('http');
@@ -62,12 +60,16 @@ function cargarCatalogo(forzar) {
     var lista = [];
     (d.sections || []).forEach(function (s) {
       (s.products || []).forEach(function (p) {
-        if (p && p.name) lista.push({ id: p.id, nombre: String(p.name), categoria: limpiarCategoriaCatalogo(s.label), precio: String(p.price || '') });
+        if (!p || !p.name) return;
+        var ops = (p.priceOptions || []).filter(function (o) { return o && o.label && Number(o.value) > 0; })
+          .map(function (o) { return { label: String(o.label), valor: Number(o.value) }; });
+        lista.push({ id: p.id, nombre: String(p.name), categoria: limpiarCategoriaCatalogo(s.label), precio: String(p.price || ''),
+          precioNum: Number(p.priceValue) > 0 ? Number(p.priceValue) : 0, opciones: ops });
       });
     });
-    if (lista.length) { S.catalogo = { ts: Date.now(), productos: lista }; guardar(LS.catalogo, S.catalogo); }
+    if (lista.length) { S.catalogo = { v: 2, ts: Date.now(), productos: lista }; guardar(LS.catalogo, S.catalogo); }
   }).catch(function () { /* sin conexión: se queda la última lista guardada */ }).then(function () {
-    pintarDatalistFichas();
+    pintarDatalistFichas(); repoblarItems();
     if (S.vista === 'ajustes') pintarFichas();
   });
 }
@@ -84,35 +86,7 @@ function pintarDatalistFichas() {
   if (dp) dp.innerHTML = (S.listas.productos || []).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
 }
 
-/* ---------- Dentro de un pedido (nuevo y editar): filas de fichas ---------- */
-function opcionesFichas(sel) {
-  var previo = sel.value;
-  var fs = S.fichas.slice().sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre), 'es'); });
-  sel.innerHTML = '<option value="">Elige una ficha</option>' + fs.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc(f.nombre) + '</option>'; }).join('');
-  if (previo && buscarFicha(previo)) sel.value = previo;
-}
-function agregarFilaFicha(p, fichaId, cant) {
-  var fila = document.createElement('div'); fila.className = 'ficha-fila';
-  fila.innerHTML = '<select class="ff-sel" aria-label="Ficha de producto"></select>' +
-    '<label class="ff-cant-l"><span>×</span><input class="ff-cant" type="number" min="1" max="999" step="1" value="' + (cant || 1) + '" inputmode="numeric" aria-label="Cuántas unidades"></label>' +
-    '<button type="button" class="btn small ghost ff-quitar" aria-label="Quitar esta ficha">Quitar</button>';
-  $('#' + p + 'fichas').appendChild(fila);
-  var sel = $('.ff-sel', fila); opcionesFichas(sel); if (fichaId) sel.value = fichaId;
-  return fila;
-}
-function textoAyudaFichas(p) {
-  var h = $('#' + p + 'ficha-hint'); if (!h || $$('#' + p + 'fichas .ficha-fila').length) return;
-  h.textContent = S.fichas.length
-    ? 'Elige una ficha y se llenan solas las horas, los gramos y los componentes. Después puedes cambiar los números.'
-    : 'Todavía no tienes fichas. Crea la primera con "Guardar estos números como ficha" o en Ajustes.';
-}
-function pintarBloqueFichas(p) {
-  var box = $('#' + p + 'fichas-box'); if (!box) return;
-  box.hidden = !esV4();
-  $$('#' + p + 'fichas .ff-sel').forEach(opcionesFichas);
-  textoAyudaFichas(p);
-}
-function pintarBloquesFichas() { pintarBloqueFichas('c-'); pintarBloqueFichas('ed-c-'); }
+/* ---------- Dentro de un pedido: las fichas se eligen en cada producto (ver 32-lineas.js) ---------- */
 
 /* Un campo que llena la ficha recuerda cuánto puso ella (data-auto). Si después se cambia de ficha, lo que escribiste
    a mano encima se conserva. Si todavía ninguna ficha lo había llenado y no hay nada que poner, el campo no se toca. */
@@ -125,53 +99,6 @@ function ponerAuto(el, nuevo, esDinero) {
   el.dataset.auto = String(nuevo);
   if (esDinero) ponerDinero(el, Math.round(total)); else el.value = total > 0 ? numTxt(total) : '';
 }
-function reiniciarFichasEnCostos(p) {
-  var cont = $('#' + p + 'fichas'); if (cont) cont.innerHTML = '';
-  ['horas', 'gramos', 'otros', 'impresora'].forEach(function (k) { var el = $('#' + p + k); if (el) delete el.dataset.auto; });
-  textoAyudaFichas(p);
-}
-function aplicarFichas(p) {
-  var filas = $$('#' + p + 'fichas .ficha-fila'), tot = { horas: 0, gramos: 0, otros: 0 }, porImp = {}, notas = [], usadas = 0;
-  filas.forEach(function (fi) {
-    var f = buscarFicha($('.ff-sel', fi).value); if (!f) return;
-    var q = Math.max(1, parseInt($('.ff-cant', fi).value, 10) || 1);
-    var h = (Number(f.horas) || 0) * q, cc = costoComponentes(f);
-    usadas++;
-    tot.horas += h; tot.gramos += (Number(f.gramos) || 0) * q; tot.otros += cc.total * q;
-    if (f.impresora) porImp[f.impresora] = (porImp[f.impresora] || 0) + h;
-    if (!(Number(f.horas) > 0) && !(Number(f.gramos) > 0)) notas.push('La ficha "' + f.nombre + '" todavía no tiene horas ni gramos.');
-    cc.faltan.forEach(function (n) { notas.push('"' + n + '" ya no está en tu lista de componentes y no se sumó.'); });
-  });
-  ponerAuto($('#' + p + 'horas'), redondear(tot.horas, 2), false);
-  ponerAuto($('#' + p + 'gramos'), redondear(tot.gramos, 1), false);
-  ponerAuto($('#' + p + 'otros'), Math.round(tot.otros), true);
-  var impEl = $('#' + p + 'impresora'), nombres = Object.keys(porImp);
-  if (nombres.length) {
-    var mejor = nombres.sort(function (a, b) { return porImp[b] - porImp[a]; })[0];
-    if (impEl.value === '' || impEl.value === (impEl.dataset.auto || '')) { pintarImpresoras(p, mejor); impEl.dataset.auto = mejor; }
-    if (nombres.length > 1) notas.push('Las fichas usan impresoras distintas (' + nombres.join(' y ') + '). Dejé ' + impEl.value + ': revisa que sea la correcta.');
-  } else if (impEl.dataset.auto && impEl.value === impEl.dataset.auto) { impEl.value = ''; impEl.dataset.auto = ''; }
-  var h = $('#' + p + 'ficha-hint');
-  if (usadas) {
-    h.textContent = 'Con las fichas: ' + numTxt(redondear(tot.horas, 2)) + ' h, ' + numTxt(redondear(tot.gramos, 1)) + ' g' +
-      (tot.otros > 0 ? ' y componentes por ' + dinero(tot.otros) + ' (van en "Otros costos")' : '') + '. Puedes cambiar los números.' + (notas.length ? ' ' + notas.join(' ') : '');
-  } else textoAyudaFichas(p);
-  var tf = TOTAL_FN[p]; pintarResumenCostos(p, tf ? tf() : 0);
-}
-function ligarFichasEnCostos(p) {
-  $('#' + p + 'ficha-add').addEventListener('click', function () {
-    var fila = agregarFilaFicha(p); $('.ff-sel', fila).focus();
-  });
-  var cont = $('#' + p + 'fichas');
-  cont.addEventListener('change', function (ev) { if (ev.target.matches('.ff-sel, .ff-cant')) aplicarFichas(p); });
-  cont.addEventListener('input', function (ev) { if (ev.target.matches('.ff-cant')) aplicarFichas(p); });
-  cont.addEventListener('click', function (ev) {
-    var b = ev.target.closest('.ff-quitar'); if (!b) return;
-    b.closest('.ficha-fila').remove(); aplicarFichas(p);
-  });
-  $('#' + p + 'ficha-guardar').addEventListener('click', function () { guardarNumerosComoFicha(p); });
-}
-
 /* Convierte lo que hay escrito en un pedido en la base de una ficha (dividido entre las unidades del pedido) */
 function categoriaDeProducto(texto) {
   var m = /^(.*?)\s*\(/.exec(String(texto || '')), cat = (m ? m[1] : String(texto || '')).trim();
@@ -182,35 +109,8 @@ function baseFicha(nombre, categoria, impresora, horasTotal, gramosTotal, unidad
   return { nombre: nombre, categoria: categoria, impresora: impresora || '',
     horas: horasTotal > 0 ? redondear(horasTotal / u, 2) : '', gramos: gramosTotal > 0 ? redondear(gramosTotal / u, 1) : '', unidades: u };
 }
-function guardarNumerosComoFicha(p) {
-  var c = leerCostos(p), base;
-  if (!(Number(c.horas) > 0) && !(Number(c.gramos) > 0)) { toast('Primero escribe las horas o los gramos de la impresión.', 'error'); return; }
-  if (p === 'c-') {
-    var items = leerItems(), uno = items.length === 1;
-    base = baseFicha(uno ? items[0].nombre : '', uno && items[0].cat !== OTRO ? items[0].cat : '', c.impresora, Number(c.horas) || 0, Number(c.gramos) || 0, uno ? items[0].cantidad : 1);
-    base.nota = uno ? '' : 'Este pedido tiene varios productos: pon el nombre del producto y revisa las horas y los gramos de una sola unidad.';
-  } else {
-    var prod = $('#ed-producto').value.trim(), solo = prod && prod.indexOf(' + ') < 0, cant = parseInt($('#ed-cantidad').value, 10) || 1;
-    base = baseFicha(solo ? prod : '', solo ? categoriaDeProducto(prod) : '', c.impresora, Number(c.horas) || 0, Number(c.gramos) || 0, solo ? cant : 1);
-    base.nota = solo ? '' : 'Este pedido tiene varios productos: pon el nombre del producto y revisa las horas y los gramos de una sola unidad.';
-  }
-  abrirFicha(base);
-}
-
-/* Al guardar un pedido de un solo producto con horas o gramos que no tiene ficha, se ofrece guardarla */
-function sugerirFicha(d, items) {
-  if (!esV4() || items.length !== 1 || $$('#c-fichas .ficha-fila').length) return null;
-  var h = Number(d.horas) || 0, g = Number(d.gramos) || 0;
-  if (!(h > 0) && !(g > 0)) return null;
-  var nombre = items[0].nombre; if (!nombre || fichaPorNombre(nombre)) return null;
-  var cp = productoCatalogoPorNombre(nombre);
-  var b = baseFicha(nombre, items[0].cat !== OTRO ? items[0].cat : (cp ? cp.categoria : ''), d.impresora, h, g, items[0].cantidad);
-  if (cp) b.catalogoId = cp.id;
-  return b;
-}
-
 /* ---------- Diálogo de ficha ---------- */
-var FICHA = { id: '', catalogoId: '' };
+var FICHA = { id: '', catalogoId: '', alGuardar: null };
 function opcionesComponentes(sel, actual) {
   var nombres = (S.config.componentes || []).map(function (c) { return c.nombre; });
   if (actual && nombres.indexOf(actual) < 0) nombres.push(actual);
@@ -259,7 +159,7 @@ function pintarResumenFicha() {
 function abrirFicha(datos) {
   datos = datos || {};
   var f = datos.id ? buscarFicha(datos.id) : null;
-  FICHA = { id: f ? f.id : '', catalogoId: datos.catalogoId || (f ? f.catalogoId : '') || '' };
+  FICHA = { id: f ? f.id : '', catalogoId: datos.catalogoId || (f ? f.catalogoId : '') || '', alGuardar: datos.alGuardar || null };
   $('#ficha-titulo').textContent = f ? 'Editar ficha' : 'Nueva ficha';
   var sub = $('#ficha-sub'); sub.textContent = '';
   if (!f && datos.unidades > 1) sub.textContent = 'Dividí los números entre las ' + datos.unidades + ' unidades del pedido. Una ficha guarda lo de UNA unidad.';
@@ -305,10 +205,11 @@ function onFicha(ev) {
     if (!decimalOk(c.crudo) || !(decimalDe(c.crudo) > 0)) msgs.push('Cantidad de "' + c.nombre + '": escribe un número mayor que cero.');
   });
   err.textContent = msgs.join('\n'); if (msgs.length) return;
-  var btn = $('#f-ok'); btn.disabled = true;
+  var btn = $('#f-ok'), alGuardar = FICHA.alGuardar; btn.disabled = true;
   api('ficha_guardar', { ficha: f }).then(function (r) {
     upsertFicha(r.ficha); cerrar($('#dlg-ficha')); toast('Ficha "' + r.ficha.nombre + '" guardada.');
     pintarBloquesFichas(); renderTodo(); if (S.vista === 'ajustes') pintarFichas();
+    if (alGuardar) alGuardar(r.ficha);
   }, function (e) {
     err.textContent = scriptViejo(e) ? 'Tu hoja todavía tiene una versión anterior del script y no guarda fichas. Actualízalo (Ajustes > Cómo actualizar el script).' : e.message;
   }).then(function () { btn.disabled = false; });

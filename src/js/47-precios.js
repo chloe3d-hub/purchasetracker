@@ -11,7 +11,7 @@ var REDONDEOS = [[0, 'Sin redondear'], [100, 'A los $100'], [500, 'A los $500'],
 /* Hay dos calculadoras con la misma lógica: la del Inicio ('ci-') y el cuadro que se abre desde un pedido ('pr-'),
    que además puede dejar el precio en la casilla "Valor total". Cada una tiene su prefijo y el de sus porcentajes. */
 var CALC_Q = { 'pr-': 'pq-', 'ci-': 'cq-' };
-var PR = { 'pr-': { destino: '' }, 'ci-': { destino: '' } };
+var PR = { 'pr-': { destino: '', alUsar: null }, 'ci-': { destino: '', alUsar: null } };
 
 function esV5() { return S.version >= 5; }
 
@@ -65,7 +65,9 @@ function precioDeFicha(f) { return calcularPrecio(entradaDeFicha(f, 1), preciosG
 function precioCatalogo(f) {
   var cp = f && f.catalogoId ? productoCatalogoPorId(f.catalogoId) : null;
   if (!cp) cp = f ? productoCatalogoPorNombre(f.nombre) : null;
-  if (!cp || !/^\$?\s*[\d.]+$/.test(String(cp.precio || '').trim())) return 0;
+  if (!cp) return 0;
+  if (cp.precioNum > 0) return cp.precioNum;
+  if (!/^\$?\s*[\d.]+$/.test(String(cp.precio || '').trim())) return 0;
   return soloNumero(cp.precio);
 }
 
@@ -206,7 +208,7 @@ function recalcularPrecio(p) {
   var det = $('#' + p + 'desglose'), nota = $('#' + p + 'nota'), usar = $('#' + p + 'usar');
   var pr = leerParamsPrecio(q), err = errorParamsPrecio(q, pr);
   var e = entradaDeCalculadora(p), r = calcularPrecio(e, pr), cant = Math.max(1, parseInt($('#' + p + 'cant').value, 10) || 1);
-  if (usar) { usar.hidden = !PR[p].destino; usar.disabled = true; }
+  if (usar) { usar.hidden = !(PR[p].destino || PR[p].alUsar); usar.disabled = true; }
   if (err) { box.setAttribute('data-estado', 'vacio'); $('.v', box).textContent = '—'; det.innerHTML = ''; nota.textContent = err; return; }
   if (r.error) { box.setAttribute('data-estado', 'vacio'); $('.v', box).textContent = '—'; det.innerHTML = ''; nota.textContent = r.error; return; }
   box.setAttribute('data-estado', 'pagado'); $('.v', box).textContent = dinero(r.precio);
@@ -238,7 +240,7 @@ function recalcularPrecio(p) {
 function abrirPrecio(o) {
   o = o || {};
   var p = 'pr-', q = 'pq-';
-  PR[p] = { destino: o.destino || '' };
+  PR[p] = { destino: o.destino || '', alUsar: o.alUsar || null };
   opcionesFichasPrecio(p);
   $('#pr-ficha').value = o.fichaId && buscarFicha(o.fichaId) ? o.fichaId : '';
   $('#pr-cant').value = String(Math.max(1, parseInt(o.cant, 10) || 1));
@@ -251,27 +253,19 @@ function abrirPrecio(o) {
   if ($('#pr-ficha').value && !(o.datos)) llenarDesdeFicha(p);
   ponerParamsPrecio(q, preciosGuardados());
   $('#pr-params').open = false;
-  $('#pr-usar').hidden = !PR[p].destino;
+  $('#pr-usar').hidden = !(PR[p].destino || PR[p].alUsar);
+  $('#pr-usar').textContent = PR[p].alUsar ? 'Usar como precio del producto' : 'Usar como valor total';
   recalcularPrecio(p);
   abrir($('#dlg-precio'));
 }
 
-/* Desde "Nuevo pedido" o "Editar": parte de los números que ya hay escritos en el bloque de costos */
-function abrirPrecioDesdePedido(p) {
-  var c = leerCostos(p), minutos = 0, cant = 1;
-  $$('#' + p + 'fichas .ficha-fila').forEach(function (fila) {
-    var f = buscarFicha($('.ff-sel', fila).value), n = Math.max(1, parseInt($('.ff-cant', fila).value, 10) || 1);
-    if (f) { minutos += (Number(f.minutos) || 0) * n; }
-  });
-  if (p === 'c-') { cant = leerItems().reduce(function (s, it) { return s + it.cantidad; }, 0) || 1; }
-  else { cant = parseInt($('#ed-cantidad').value, 10) || 1; }
-  abrirPrecio({ destino: p === 'c-' ? 'total' : 'ed-total', cant: cant,
-    datos: { impresora: c.impresora, horas: Number(c.horas) || 0, gramos: Number(c.gramos) || 0, otros: Number(c.otros) || 0, minutos: minutos,
-      empaque: Number(c.empaque) || 0, envio: Number(c.envioNegocio) || 0 } });
-}
 function usarPrecioComoTotal() {
   var p = 'pr-', pr = leerParamsPrecio(CALC_Q[p]), r = calcularPrecio(entradaDeCalculadora(p), pr);
   if (!(r.precio > 0)) return;
+  if (PR[p].alUsar) {
+    var msg = PR[p].alUsar(r.precio, Math.max(1, parseInt($('#pr-cant').value, 10) || 1));
+    cerrar($('#dlg-precio')); toast(msg); return;
+  }
   var el = $('#' + PR[p].destino); if (!el) return;
   ponerDinero(el, r.precio);
   try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
@@ -336,8 +330,6 @@ function ligarPrecios() {
   $('#pr-usar').addEventListener('click', usarPrecioComoTotal);
   $('#pa-guardar').addEventListener('click', function () { guardarPreciosDe('pa-', this); });
   $('#pa-abrir').addEventListener('click', function () { irACalculadora({}); });
-  $('#btn-precio-nuevo').addEventListener('click', function () { abrirPrecioDesdePedido('c-'); });
-  $('#btn-precio-editar').addEventListener('click', function () { abrirPrecioDesdePedido('ed-c-'); });
   $('#ci-limpiar').addEventListener('click', limpiarCalcInicio);
   $('#ci-completar').addEventListener('click', function () { irA('ajustes'); var c = $('#cos-gramo'); if (c) c.scrollIntoView({ block: 'center' }); });
   $('#fichas-lista').addEventListener('click', function (ev) {

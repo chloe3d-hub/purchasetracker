@@ -19,7 +19,8 @@ function mensajeDe(e) {
 /* Conexión */
 function nombreVersion() {
   if (!S.cfg.url || !S.cfg.clave) return 'Aún no hay una hoja conectada en este dispositivo.';
-  if (S.version >= 5) return 'Script de la hoja: versión ' + S.version + '. Está al día, tienes todas las funciones.';
+  if (S.version >= 6) return 'Script de la hoja: versión ' + S.version + '. Está al día, tienes todas las funciones.';
+  if (S.version === 5) return 'Script de la hoja: versión 5. Todo funciona. La versión 6 agrega el precio y el costo de impresión de cada producto dentro de un pedido (mientras tanto el pedido guarda solo un total).';
   if (S.version === 4) return 'Script de la hoja: versión 4. Todo funciona. La versión 5 agrega guardar en la hoja los porcentajes de la calculadora de precio y los minutos de trabajo de cada ficha (mientras tanto se guardan solo en este dispositivo).';
   if (S.version === 3) return 'Script de la hoja: versión 3. Todo lo anterior funciona, pero faltan las fichas de costo, el precio de la luz y los componentes (actualízalo con los pasos de abajo).';
   if (S.version === 2) return 'Script de la hoja: versión anterior. Los pedidos funcionan, pero faltan el calendario de Google, los costos, los gastos y el resumen por correo.';
@@ -161,7 +162,7 @@ function guardarCostos() {
   if (esV4()) cambios.luzKwh = decimalDe($('#cos-luz').value);
   return trabajando($('#cos-guardar'), 'Guardando…', function () {
     return api('config_guardar', { config: cambios }).then(function (r) {
-      S.config = Object.assign(clonar(CONFIG_BASE), r.config || {}); guardarDatos(); pintarImpresoras('c-'); pintarImpresoras('ed-c-'); prellenarEmpaque();
+      S.config = Object.assign(clonar(CONFIG_BASE), r.config || {}); guardarDatos(); repoblarItems(); prellenarEmpaque();
       pintarCostosAjustes(); pintarFichas(); toast('Costos guardados. Los pedidos nuevos usan estos precios.');
     });
   }).catch(function (e) { toast(mensajeDe(e), 'error'); });

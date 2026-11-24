@@ -35,12 +35,21 @@ function tarjetaProd(p) {
   return '<article class="pedido" data-prod-id="' + esc(p.id) + '"><div class="pedido-top"><div><p class="id">' + esc(p.id) + ' · ' + esc(fechaCorta(p.entregaFecha) || 'sin fecha') + ' · <span class="badge ' + cu.clase + '">' + esc(cu.txt) + '</span></p>' +
     '<h3>' + esc(p.cliente) + '</h3><p class="prod">' + esc(textoProducto(p)) + '</p></div><div class="badges">' + badgeEstado(p) + '</div></div>' +
     (p.detalles ? '<p class="hint">' + esc(p.detalles) + '</p>' : '') +
+    (p.lineas && p.lineas.length ? htmlLineasProd(p) :
     '<div class="prod-campos">' +
       '<div class="field"><label>Impresora<select data-prod="impresora"' + dis + '>' + opts + '</select></label></div>' +
       '<div class="field"><label>Horas<input data-prod="horas" type="text" inputmode="decimal" placeholder="Ej: 3,5" value="' + (typeof p.horas === 'number' ? esc(numTxt(p.horas)) : '') + '"' + dis + '></label></div>' +
       '<div class="field"><label>Gramos<input data-prod="gramos" type="text" inputmode="decimal" placeholder="Ej: 120" value="' + (typeof p.gramos === 'number' ? esc(numTxt(p.gramos)) : '') + '"' + dis + '></label></div>' +
-    '</div>' + htmlFichaProd(p) +
+    '</div>' + htmlFichaProd(p)) +
     '<div class="acciones">' + boton + '<button class="btn small ghost" type="button" data-accion="editar" data-id="' + esc(p.id) + '">Editar</button></div></article>';
+}
+/* Pedidos con el detalle por producto: la impresión de cada uno se ve aquí y se cambia en "Editar" */
+function htmlLineasProd(p) {
+  var filas = p.lineas.map(function (l) {
+    var d = [l.imp || 'sin impresora', l.h > 0 ? numTxt(l.h) + ' h' : 'sin horas', l.g > 0 ? numTxt(l.g) + ' g' : 'sin gramos'];
+    return '<div class="lin-prod"><b>' + esc(l.n) + (l.q > 1 && !l.x ? ' × ' + l.q : '') + '</b><span>' + esc(d.join(' · ')) + '</span></div>';
+  }).join('');
+  return '<div class="prod-lineas">' + filas + '<p class="hint">Las horas y los gramos reales de cada producto se cambian en "Editar".</p></div>';
 }
 /* Fichas dentro de la cola: llenar impresora, horas y gramos con un toque, y guardar lo nuevo como ficha */
 function unidadesDe(p) { return String(p.producto || '').indexOf(' + ') >= 0 ? 1 : Math.max(1, Number(p.cantidad) || 1); }

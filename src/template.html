@@ -120,8 +120,9 @@ __CSS__
             <div class="field">
               <label for="total">Valor total <span class="req">*</span></label>
               <div class="money"><input id="total" name="total" type="text" inputmode="numeric" autocomplete="off"></div>
+              <p class="hint" id="total-hint"></p>
               <p class="err" data-for="total"></p>
-              <button class="btn small ghost" id="btn-precio-nuevo" type="button">Calcular precio</button>
+              <button class="btn small ghost" id="total-usar" type="button" hidden>Usar la suma de los productos</button>
             </div>
             <div class="field">
               <label for="pago">Lo que ya pagó</label>
@@ -193,7 +194,7 @@ __CSS__
       </div>
 
       <details class="card-det" id="bloque-costos-nuevo" hidden>
-        <summary>Costos de impresión <span class="opc">(opcional)</span></summary>
+        <summary>Costos del pedido <span class="opc">(empaque, envío y otros, opcional)</span></summary>
         <div id="costos-nuevo-cont"></div>
       </details>
 
@@ -344,7 +345,7 @@ __CSS__
               <li>Elige la función autorizarPermisos, toca Ejecutar y acepta los permisos nuevos (calendario, correo y Drive).</li>
               <li>Implementar &gt; Administrar implementaciones &gt; el lápiz &gt; Versión: Nueva versión &gt; Implementar. La URL no cambia.</li>
               <li>En Configuración del proyecto (la rueda dentada) deja la zona horaria en Bogotá.</li>
-              <li>Vuelve aquí, toca Probar conexión y debe decir versión 5.</li>
+              <li>Vuelve aquí, toca Probar conexión y debe decir versión 6.</li>
             </ol>
           </div>
         </details>
@@ -457,7 +458,7 @@ __CSS__
       <h2>Precios y margen</h2>
       <div class="stack">
         <p class="hint">La calculadora toma el costo real (filamento, impresora, impresiones que salen mal, componentes, tu trabajo, empaque y envío) y lo divide entre 1 menos el margen y la comisión. Así el margen es de verdad lo que te queda de cada venta. Los números de abajo son una sugerencia mía para empezar: tú decides los tuyos.</p>
-        <div class="aviso" id="pa-v4" hidden><span><strong>Con tu script actual estos valores se guardan solo en este dispositivo.</strong> Para compartirlos con tu socia, actualiza el script a la versión 5.</span></div>
+        <div class="aviso" id="pa-v4" hidden><span><strong>Con tu script actual estos valores se guardan solo en este dispositivo.</strong> Para compartirlos con tu socia, actualiza el script a la versión 6.</span></div>
         <div id="pa-cont" class="stack"></div>
         <p class="hint" id="pa-estado" role="status"></p>
         <div class="acciones">
@@ -604,13 +605,19 @@ __CSS__
         </div>
       </div>
     </div>
-    <div class="field"><label for="ed-producto">Producto (si hay varios, sepáralos con " + ")</label><input id="ed-producto" type="text" autocomplete="off" maxlength="160"></div>
-    <div class="grid2">
-      <div class="field"><label for="ed-cantidad">Cantidad</label><input id="ed-cantidad" type="number" min="1" max="999" inputmode="numeric"></div>
-      <div class="field"><label for="ed-total">Valor total</label><div class="money"><input id="ed-total" type="text" inputmode="numeric" autocomplete="off"></div><button class="btn small ghost" id="btn-precio-editar" type="button">Calcular precio</button></div>
+    <div class="field" id="ed-prod-ro" hidden><span class="lbl">Producto</span><p id="ed-prod-ro-txt"></p></div>
+    <div class="stack" id="ed-prods">
+      <span class="lbl">Productos</span>
+      <div id="ed-items" class="items stack"></div>
+      <button type="button" class="btn add" id="ed-btn-agregar-item">+ Agregar otro producto</button>
+    </div>
+    <div class="field">
+      <label for="ed-total">Valor total</label>
+      <div class="money"><input id="ed-total" type="text" inputmode="numeric" autocomplete="off"></div>
+      <p class="hint" id="ed-total-hint"></p>
+      <button class="btn small ghost" id="ed-total-usar" type="button" hidden>Usar la suma de los productos</button>
     </div>
     <p class="hint" id="ed-pago-nota"></p>
-    <div class="field"><label for="ed-detalles">Detalles (color, tamaño, personalización)</label><textarea id="ed-detalles" rows="2" maxlength="600"></textarea></div>
     <div class="grid2 collapse">
       <div class="field"><label for="ed-estado">Estado</label><select id="ed-estado"></select></div>
       <div class="field">
@@ -633,7 +640,7 @@ __CSS__
     <div class="field"><label for="ed-direccion">Dirección y ciudad</label><textarea id="ed-direccion" rows="2"></textarea></div>
     <div class="field"><label for="ed-notas">Notas</label><textarea id="ed-notas" rows="2"></textarea></div>
     <details id="bloque-costos-editar">
-      <summary>Costos de impresión</summary>
+      <summary>Costos del pedido (empaque, envío y otros)</summary>
       <div id="costos-editar-cont"></div>
     </details>
     <p class="err" id="ed-err"></p>

@@ -4,8 +4,11 @@ function mensajeCliente(p) {
   var debe = typeof p.debe === 'number' ? p.debe : Math.max(0, (p.total || 0) - (p.pago || 0));
   var l = ['Hola ' + nombre + ', te escribe Yi Shu Studio. Tu pedido quedó registrado:', ''];
   if (p.id) l.push('Pedido: ' + p.id);
-  var prods = String(p.producto || '').split(' + ');
-  if (prods.length > 1) { l.push('Productos:'); prods.forEach(function (x) { l.push('- ' + x); }); }
+  var prods = String(p.producto || '').split(' + '), con = (p.lineas || []).filter(function (x) { return !x.x; });
+  if (con.length > 1) {
+    l.push('Productos:');
+    con.forEach(function (x) { l.push('- ' + x.n + (x.q > 1 ? ' x' + x.q : '') + (x.pu > 0 ? ': ' + dinero(x.pu * (x.q || 1)) : '')); });
+  } else if (prods.length > 1) { l.push('Productos:'); prods.forEach(function (x) { l.push('- ' + x); }); }
   else l.push('Producto: ' + p.producto + (p.cantidad > 1 ? ' x' + p.cantidad : ''));
   l.push('Valor total: ' + dinero(p.total));
   if (p.pago > 0) l.push('Pagado: ' + dinero(p.pago));

@@ -28,6 +28,7 @@ function aplicarListas() {
 aplicarListas();
 function esV3() { return S.version >= 3; }
 function esV4() { return S.version >= 4; }
+function esV6() { return S.version >= 6; }
 function guardarDatos() { guardar(LS.datos, { version: S.version, config: S.config, gastos: S.gastos, fichas: S.fichas, ts: Date.now() }); }
 
 /* Conexión con la hoja */
@@ -81,7 +82,10 @@ function pintarAviso() {
       html += '<div class="aviso"><span><strong>Tu hoja usa la versión anterior del script.</strong> Todo lo de antes funciona, pero el calendario de Google, los costos, los gastos y el resumen por correo necesitan actualizarlo.</span>' +
         '<button class="btn small" type="button" data-aviso="actualizar">Cómo actualizarlo</button></div>';
     } else if (S.version === 3) {
-      html += '<div class="aviso"><span><strong>Hay una versión nueva del script.</strong> Trae las fichas de costo por producto, el precio de la luz y la lista de componentes. Lo de ahora sigue funcionando.</span>' +
+      html += '<div class="aviso"><span><strong>Hay una versión nueva del script.</strong> Trae las fichas de costo por producto, el precio de la luz, la lista de componentes y el precio y el costo de cada producto de un pedido. Lo de ahora sigue funcionando.</span>' +
+        '<button class="btn small" type="button" data-aviso="actualizar">Cómo actualizarlo</button></div>';
+    } else if (S.version < 6) {
+      html += '<div class="aviso"><span><strong>Hay una versión nueva del script.</strong> Con ella cada producto de un pedido guarda su propio precio y su propio costo de impresión. Mientras no la pongas, el pedido guarda solo un total.</span>' +
         '<button class="btn small" type="button" data-aviso="actualizar">Cómo actualizarlo</button></div>';
     }
   }

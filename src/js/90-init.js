@@ -55,23 +55,18 @@ function iniciar() {
   /* Bloques de costos (los usan "Nuevo pedido" y "Editar") */
   $('#costos-nuevo-cont').innerHTML = htmlCostos('c-');
   $('#costos-editar-cont').innerHTML = htmlCostos('ed-c-');
-  ligarCostos('c-', function () { return soloNumero($('#total').value); });
-  ligarCostos('ed-c-', function () { return soloNumero($('#ed-total').value); });
+  ligarCostos('c-'); ligarCostos('ed-c-');
+  ligarLineas('c-'); ligarLineas('ed-c-');
 
-  pintarListas(); pintarFiltros(); agregarItem(); pintarBloquesFichas();
+  pintarListas(); pintarFiltros(); ponerLineas('c-', null); pintarBloquesFichas();
   ['fecha', 'entregaFecha', 'ed-fecha', 'ed-entregaFecha', 'g-fecha'].forEach(ligarFecha);
   ponerFecha('fecha', hoyISO());
-  ligarDinero($('#total'), function () { actualizarSaldo(); pintarResumenCostos('c-', soloNumero($('#total').value)); });
   ligarDinero($('#pago'), actualizarSaldo); ligarDinero($('#pago-monto'));
-  ligarDinero($('#ed-total'), function () { pintarResumenCostos('ed-c-', soloNumero($('#ed-total').value)); });
   ligarDinero($('#g-monto'));
 
   /* Nuevo pedido */
   $('#form').addEventListener('submit', onGuardar);
   $('#btn-limpiar').addEventListener('click', function () { if (confirm('¿Borrar todo lo que escribiste en este pedido?')) limpiarFormulario(); });
-  $('#items').addEventListener('click', onItemsClick);
-  $('#btn-agregar-item').addEventListener('click', function () { var el = agregarItem(); $('.it-producto', el).focus(); prellenarEmpaque(); });
-  $('#items').addEventListener('input', function (ev) { if (ev.target.matches('.it-cant')) prellenarEmpaque(); });
   $('#pago-todo').addEventListener('click', function () { ponerDinero($('#pago'), soloNumero($('#total').value)); actualizarSaldo(); });
   $('#pago-mitad').addEventListener('click', function () { ponerDinero($('#pago'), Math.round(soloNumero($('#total').value) / 2)); actualizarSaldo(); });
   $('#pago-nada').addEventListener('click', function () { $('#pago').value = ''; actualizarSaldo(); });
