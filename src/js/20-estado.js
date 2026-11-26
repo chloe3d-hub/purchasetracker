@@ -35,7 +35,10 @@ function guardarDatos() { guardar(LS.datos, { version: S.version, config: S.conf
 function ErrorApi(codigo, msg) { this.codigo = codigo; this.message = msg; }
 ErrorApi.prototype = Object.create(Error.prototype);
 
-function api(accion, datos, cfg) {
+/* Google devuelve este aviso (en inglés) cuando otra tarea del script tiene la hoja ocupada más de 25 segundos.
+   Pasa antes de que se haga nada, así que repetir la petición es seguro. */
+var CANDADO_OCUPADO = /Lock timeout|another process was holding the lock/i;
+function api(accion, datos, cfg, reintento) {
   cfg = cfg || S.cfg;
   if (!cfg.url || !cfg.clave) return Promise.reject(new ErrorApi('CONFIG', 'Falta conectar la hoja (Ajustes, arriba a la derecha).'));
   var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -52,6 +55,10 @@ function api(accion, datos, cfg) {
       throw new ErrorApi('RED', e && e.name === 'AbortError' ? 'La hoja tardó demasiado en responder.' : 'No pude comunicarme con la hoja. Revisa tu internet y la URL de conexión.');
     })
     .then(function (json) {
+      if (json && json.ok !== true && CANDADO_OCUPADO.test(String(json.error || ''))) {
+        if (!reintento) return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return api(accion, datos, cfg, true); });
+        throw new ErrorApi('OCUPADO', 'La hoja estaba ocupada con otra tarea y no alcanzó a guardar. No se perdió nada: espera unos segundos y vuelve a intentar.');
+      }
       if (!json || json.ok !== true) throw new ErrorApi('SERVIDOR', (json && json.error) || 'La hoja devolvió un error.');
       return json;
     });
