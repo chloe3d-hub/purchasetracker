@@ -27,6 +27,7 @@ function irA(vista) {
   if (vista === 'ajustes') { llenarAjustes(); cargarAuto(); }
   renderTodo();
   if (vista !== 'nuevo' && vista !== 'ajustes') refrescarSiViejo();
+  if (vista === 'nuevo') cargarCatalogo(false);
 }
 
 /* Enlace para conectar otro dispositivo: ...#cfg=... (también se puede pegar en Ajustes) */
@@ -105,6 +106,7 @@ function iniciar() {
 
   /* Mantenerse al día sin que Lorena tenga que tocar nada */
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.vista !== 'nuevo' && S.vista !== 'ajustes') refrescarSiViejo(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) cargarCatalogo(false); });
   window.addEventListener('online', function () { enviarPendientes(true).then(function () { return refrescarSiViejo(5000); }); });
   setInterval(function () { if (!document.hidden && S.vista !== 'nuevo' && S.vista !== 'ajustes') refrescarSiViejo(90000); }, 120000);
 

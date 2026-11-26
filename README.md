@@ -9,7 +9,7 @@ App web para llevar los pedidos de Yi Shu Studio: registrar pedidos, ver las ent
 - Producción: cola de lo que hay que imprimir, ordenada por urgencia, con impresora, horas y gramos por pedido.
 - Números: ventas por mes, por canal, por categoría y mejores clientes; gastos del negocio por categoría.
 - Costos: costo por gramo de filamento, precio de la luz y costo por hora de cada impresora (con una calculadora: luz + desgaste + mantenimiento). La ganancia de cada pedido sale de esos datos.
-- Fichas de costo: lo que lleva una unidad de cada producto (horas, gramos, impresora y componentes). Al crear un pedido, o en Producción, eliges la ficha y los costos se llenan solos. Si un producto no tiene ficha, la app ofrece guardarla con los números que anotaste. La lista de productos y sus precios salen del catálogo web.
+- Fichas de costo: lo que lleva una unidad de cada producto (horas, gramos, impresora y componentes). Al crear un pedido, o en Producción, eliges la ficha y los costos se llenan solos. Si un producto no tiene ficha, la app ofrece guardarla con los números que anotaste. La lista de productos y sus precios salen del catálogo web y se actualizan solos: la app vuelve a pedir la lista cada vez que la abres o vuelves a ella, si pasaron más de 10 minutos desde la última vez. Un producto nuevo del catálogo aparece sin tocar el tracker.
 - Componentes: luces, conectores, switches... con el precio del paquete y cuántas unidades trae; la app calcula lo que cuesta una.
 - Automatizaciones (se activan desde Ajustes): resumen diario por correo, eventos en Google Calendar y respaldo semanal de la hoja en Drive (se guardan los últimos 8).
 - Sin internet: los pedidos y gastos nuevos quedan guardados en el dispositivo y se envían cuando vuelve la conexión.

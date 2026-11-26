@@ -49,11 +49,15 @@ function redondear(n, d) { var k = Math.pow(10, d); return Math.round((Number(n)
 
 /* ---------- Catálogo (solo para sugerir nombres) ---------- */
 function limpiarCategoriaCatalogo(t) { return String(t || '').replace(/\s*\(\+18\)\s*/, '').trim(); }
+var CATALOGO_FRESCO_MS = 600000; /* 10 minutos: pasado ese tiempo, la lista se vuelve a pedir sola */
+var catalogoEnCurso = null;
 function cargarCatalogo(forzar) {
   var c = S.catalogo;
-  if (!forzar && c.v === 2 && c.productos && c.productos.length && Date.now() - (c.ts || 0) < 86400000) { pintarDatalistFichas(); return Promise.resolve(); }
+  if (!forzar && c.v === 3 && c.productos && c.productos.length && Date.now() - (c.ts || 0) < CATALOGO_FRESCO_MS) { pintarDatalistFichas(); return Promise.resolve(); }
   if (typeof fetch === 'undefined') return Promise.resolve();
-  return fetch(CATALOGO_URL, { cache: 'no-cache' }).then(function (r) {
+  if (catalogoEnCurso) return catalogoEnCurso;
+  var cambio = false;
+  catalogoEnCurso = fetch(CATALOGO_URL, { cache: 'no-cache' }).then(function (r) {
     if (!r.ok) throw new Error('http');
     return r.json();
   }).then(function (d) {
@@ -67,11 +71,17 @@ function cargarCatalogo(forzar) {
           precioNum: Number(p.priceValue) > 0 ? Number(p.priceValue) : 0, opciones: ops });
       });
     });
-    if (lista.length) { S.catalogo = { v: 2, ts: Date.now(), productos: lista }; guardar(LS.catalogo, S.catalogo); }
+    if (lista.length) {
+      /* Solo se vuelve a pintar lo que está en pantalla si la lista cambió de verdad: así un pedido a medio llenar no se toca */
+      cambio = JSON.stringify(lista) !== JSON.stringify(S.catalogo.productos || []);
+      S.catalogo = { v: 3, ts: Date.now(), productos: lista }; guardar(LS.catalogo, S.catalogo);
+    }
   }).catch(function () { /* sin conexión: se queda la última lista guardada */ }).then(function () {
-    pintarDatalistFichas(); repoblarItems();
-    if (S.vista === 'ajustes') pintarFichas();
+    catalogoEnCurso = null;
+    pintarDatalistFichas();
+    if (cambio) { repoblarItems(); if (S.vista === 'ajustes') pintarFichas(); }
   });
+  return catalogoEnCurso;
 }
 function productoCatalogoPorNombre(nombre) {
   var n = String(nombre || '').trim().toLowerCase();
